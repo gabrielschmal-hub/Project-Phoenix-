@@ -1,0 +1,606 @@
+{
+ "schema": "phoenix-fact-pack/1",
+ "date": "2026-12-04",
+ "asof": "2026-12-04 05:46 UTC",
+ "market": {
+  "regime": "ENERGY_GRIND",
+  "regime_held_weeks": 9,
+  "spx": {
+   "last": 7405.98,
+   "chg_1d_pct": 0.06,
+   "vs_50d_pct": -2.16,
+   "vs_200d_pct": 0.56
+  },
+  "vix": 18.46,
+  "dxy": null,
+  "us10y": null,
+  "gold": null,
+  "wti": null,
+  "gex": {
+   "net_B": -34.55,
+   "regime": "negative",
+   "flip": null,
+   "dist_to_flip_pct": 1.07,
+   "call_wall": null,
+   "put_wall": null,
+   "spot": 7405.98
+  }
+ },
+ "macro": {
+  "spx": {
+   "last": 7405.98,
+   "d1_pct": 0.06,
+   "w1_pct": 3.11,
+   "m1_pct": -2.15
+  },
+  "ndx": {
+   "last": 24773.02,
+   "d1_pct": 0.34,
+   "w1_pct": 5.03,
+   "m1_pct": -2.36
+  },
+  "dow": {
+   "last": 51156.87,
+   "d1_pct": -0.2,
+   "w1_pct": 1.94,
+   "m1_pct": -1.22
+  },
+  "rut": {
+   "last": 2778.7,
+   "d1_pct": -0.09,
+   "w1_pct": 2.76,
+   "m1_pct": -1.2
+  },
+  "gold": {
+   "last": 3770.9,
+   "d1_pct": 2.48,
+   "w1_pct": 6.65,
+   "m1_pct": -4.3
+  },
+  "wti": {
+   "last": 84.36,
+   "d1_pct": -3.02,
+   "w1_pct": 0.81,
+   "m1_pct": -12.21
+  },
+  "btc": {
+   "last": 58868.0,
+   "d1_pct": -1.26,
+   "w1_pct": -1.47,
+   "m1_pct": -23.23
+  },
+  "dxy": {
+   "last": 105.04,
+   "d1_pct": 0.19,
+   "w1_pct": 1.32,
+   "m1_pct": 3.11
+  },
+  "vix": {
+   "last": 18.46,
+   "d1_pct": 0.44,
+   "w1_pct": -34.75,
+   "m1_pct": -11.38
+  },
+  "usdjpy": {
+   "last": 160.58,
+   "d1_pct": -0.08,
+   "w1_pct": 0.83,
+   "m1_pct": 1.69
+  },
+  "tnx": {
+   "last": 5.08,
+   "d1_bp": 0,
+   "w1_bp": 23,
+   "m1_bp": 12
+  },
+  "us02": {
+   "last": 4.86,
+   "d1_bp": 0,
+   "w1_bp": 25,
+   "m1_bp": 25
+  },
+  "real10": {
+   "last": 2.91,
+   "d1_bp": 0,
+   "w1_bp": 18,
+   "m1_bp": 26
+  },
+  "hy": {
+   "last": 3.48,
+   "d1_bp": 0,
+   "w1_bp": 0,
+   "m1_bp": 0
+  },
+  "cpi_yoy": {
+   "last": 3.72,
+   "prev_print": 3.35
+  },
+  "curve_2s10s_bp": 22,
+  "curve_2s10s_chg_1m_bp": -13,
+  "absent": [],
+  "rows": 251
+ },
+ "regime_gates": {
+  "regime": "ENERGY_GRIND",
+  "held_weeks": 9,
+  "since": "2026-10-05",
+  "drivers": [
+   {
+    "key": "cpi_chg_3m",
+    "label": "CPI 3m change",
+    "value": 0.37,
+    "op": ">",
+    "threshold": 0.3,
+    "clear_by": 0.07,
+    "ok": true
+   },
+   {
+    "key": "wti_vs_2yr",
+    "label": "WTI vs 2yr",
+    "value": 11.92,
+    "op": ">",
+    "threshold": 0,
+    "clear_by": 11.92,
+    "ok": true
+   },
+   {
+    "key": "wti_12m",
+    "label": "WTI 12m",
+    "value": 39.03,
+    "op": ">",
+    "threshold": 25,
+    "clear_by": 14.03,
+    "ok": true
+   }
+  ],
+  "watch": [
+   {
+    "if": "CPI 3m change falls below 0.3",
+    "now": 0.37,
+    "threshold": 0.3,
+    "distance": 0.07,
+    "then": "ENERGY_GRIND no longer qualifies"
+   },
+   {
+    "if": "WTI vs 2yr falls below 0",
+    "now": 11.92,
+    "threshold": 0,
+    "distance": 11.92,
+    "then": "ENERGY_GRIND no longer qualifies"
+   },
+   {
+    "if": "WTI 12m falls below 25",
+    "now": 39.03,
+    "threshold": 25,
+    "distance": 14.03,
+    "then": "ENERGY_GRIND no longer qualifies"
+   }
+  ],
+  "runner_up": {
+   "regime": "POLICY_TIGHTENING",
+   "score": 39.2,
+   "behind_by": 7.6
+  }
+ },
+ "screener": {
+  "n_candidates": 584,
+  "top": [
+   {
+    "ticker": "ACA",
+    "industry": "Construction materials",
+    "trade_score": 72,
+    "atr14_pct": 0.19,
+    "mcap_B": 7.11,
+    "breakout": true,
+    "days_on_list": 11,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 353,
+    "dollar_vol_M": 130.5,
+    "stop_pct_2_5atr": 0.47
+   },
+   {
+    "ticker": "EXPD",
+    "industry": "Air freight/Couriers",
+    "trade_score": 70,
+    "atr14_pct": 2.57,
+    "mcap_B": 21.34,
+    "breakout": false,
+    "days_on_list": 117,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 22,
+    "dollar_vol_M": 292.3,
+    "stop_pct_2_5atr": 6.42
+   },
+   {
+    "ticker": "LXP",
+    "industry": "Real estate investment trusts",
+    "trade_score": 70,
+    "atr14_pct": 0.0,
+    "mcap_B": 3.17,
+    "breakout": false,
+    "days_on_list": 117,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 20,
+    "dollar_vol_M": 31.3
+   },
+   {
+    "ticker": "SILA",
+    "industry": "Real estate investment trusts",
+    "trade_score": 70,
+    "mcap_B": 1.68,
+    "breakout": false,
+    "days_on_list": 117,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 15,
+    "dollar_vol_M": 26.2
+   },
+   {
+    "ticker": "LYV",
+    "industry": "Movies/Entertainment",
+    "trade_score": 68,
+    "atr14_pct": 2.46,
+    "mcap_B": 39.69,
+    "breakout": false,
+    "days_on_list": 117,
+    "profitability": "marginal",
+    "pos_vs_high": 0.0,
+    "surge": 30,
+    "dollar_vol_M": 550.5,
+    "stop_pct_2_5atr": 6.15
+   },
+   {
+    "ticker": "BIP",
+    "industry": "Alternative power generation",
+    "trade_score": 67,
+    "atr14_pct": 4.81,
+    "mcap_B": 16.75,
+    "breakout": true,
+    "days_on_list": 11,
+    "profitability": "marginal",
+    "pos_vs_high": 0.0,
+    "surge": 307,
+    "dollar_vol_M": 158.2,
+    "stop_pct_2_5atr": 12.02
+   },
+   {
+    "ticker": "KSS",
+    "industry": "Department stores",
+    "trade_score": 66,
+    "atr14_pct": 5.65,
+    "mcap_B": 2.0,
+    "breakout": false,
+    "days_on_list": 10,
+    "profitability": "unknown",
+    "pos_vs_high": -2.3,
+    "surge": 21,
+    "dollar_vol_M": 115.9,
+    "stop_pct_2_5atr": 14.12
+   },
+   {
+    "ticker": "REGN",
+    "industry": "Pharmaceuticals: major",
+    "trade_score": 66,
+    "atr14_pct": 2.64,
+    "mcap_B": 64.21,
+    "breakout": false,
+    "days_on_list": 30,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 8,
+    "dollar_vol_M": 874.7,
+    "stop_pct_2_5atr": 6.6
+   }
+  ],
+  "leaning": [],
+  "counts": {}
+ },
+ "smart_money": {
+  "quarter": "2026-09-30",
+  "accumulating": [],
+  "distributing": [],
+  "notable": [
+   {
+    "ticker": "GE",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 14792625484,
+    "sector": null
+   },
+   {
+    "ticker": "V",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 10917930511,
+    "sector": null
+   },
+   {
+    "ticker": "MCO",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 6484531807,
+    "sector": null
+   },
+   {
+    "ticker": "DAL",
+    "manager": "Berkshire Hathaway (Buffett)",
+    "action": "ADD",
+    "value_usd": 5378997000,
+    "sector": null
+   },
+   {
+    "ticker": "DVA",
+    "manager": "Berkshire Hathaway (Buffett)",
+    "action": "TRIM",
+    "value_usd": 5019719296,
+    "sector": null
+   },
+   {
+    "ticker": "IEP",
+    "manager": "Icahn Capital",
+    "action": "ADD",
+    "value_usd": 4447740626,
+    "sector": null
+   },
+   {
+    "ticker": "TSM",
+    "manager": "Coatue (Laffont)",
+    "action": "ADD",
+    "value_usd": 4305233363,
+    "sector": null
+   },
+   {
+    "ticker": "GOOGL",
+    "manager": "TCI Fund (Hohn)",
+    "action": "ADD",
+    "value_usd": 4242816725,
+    "sector": null
+   }
+  ],
+  "congress_recent": [
+   {
+    "ticker": "KO",
+    "member": "Debbie Dingell",
+    "side": "sell",
+    "amount": "$15,001 - $50,000",
+    "filed": "2026-12-02",
+    "sector": null
+   },
+   {
+    "ticker": "ACN",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "INTU",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "TMO",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "TMO",
+    "member": "William R. Keating",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "AZO",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "PG",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "MSFT",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$15,001 - $50,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "NOW",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-01",
+    "sector": null
+   },
+   {
+    "ticker": "AMZN",
+    "member": "William R. Keating",
+    "side": "sell",
+    "amount": "$15,001 - $50,000",
+    "filed": "2026-12-01",
+    "sector": null
+   }
+  ],
+  "note": null,
+  "congress_status": {
+   "written": "2026-12-04",
+   "dropped_impossible_dates": 0,
+   "sources": {
+    "House Clerk PTR": {
+     "rows": 10146,
+     "last_30d": 65,
+     "newest_tx": "2026-11-24",
+     "newest_filed": "2026-12-02"
+    },
+    "OGE 278-T via Open Cabinet": {
+     "rows": 8376,
+     "last_30d": 0,
+     "newest_tx": "2026-09-24",
+     "newest_filed": "2026-11-01"
+    },
+    "Senate eFD": {
+     "rows": 1039,
+     "last_30d": 7,
+     "newest_tx": "2026-11-11",
+     "newest_filed": "2026-11-29"
+    }
+   },
+   "quiet": [
+    "OGE 278-T via Open Cabinet"
+   ]
+  }
+ },
+ "portfolio": {
+  "open": [
+   {
+    "ticker": "GOOG",
+    "entry": 325.86,
+    "stop": 305.67,
+    "last": null,
+    "R": null,
+    "managed": true,
+    "unsized": false,
+    "dist_stop_pct": null,
+    "sector": null,
+    "event_in_days": null
+   }
+  ],
+  "heat_R": 1.01,
+  "cap_R": 3.0,
+  "unsized": 0,
+  "note": null,
+  "over_cap": false
+ },
+ "news": {
+  "date": "2026-12-02",
+  "asof": "2026-12-04 05:01 UTC",
+  "headline": "The Dow rises and the Nasdaq slips \u2014 as Nvidia falls 3% after Huang's House session",
+  "standfirst": "The Dow rose 0.63% and the Russell 0.55% as money moved into health care and small caps, while the Nasdaq fell 0.45% and Nvidia 3.16%. ADP counted 76,000 private jobs, a little below forecast. WTI rose to $86.99 on more mine reports in Hormuz. Two MME test positions opened, AAPL and INTC; heat 1.52R, Q4 +33.61.",
+  "themes": [
+   {
+    "kicker": "What's next",
+    "right": "Huang on Thursday, jobs on Friday",
+    "title": "Senate testimony, then payrolls",
+    "items": [
+     {
+      "tone": "c-cb",
+      "tag": "NVDA",
+      "html": "<b>Huang before the Senate Banking Committee</b>; Tesla annual meeting",
+      "when": "Thu \u00b7 2026-12-03",
+      "kind": "calendar"
+     },
+     {
+      "tone": "c-cb",
+      "tag": "JOBS",
+      "html": "<b>November jobs report</b> (about 90,000 expected); Nvidia's delayed 10-Q due",
+      "when": "Fri \u00b7 2026-12-04",
+      "kind": "calendar"
+     },
+     {
+      "tone": "c-fomc",
+      "tag": "FOMC",
+      "html": "<b>December Fed meeting</b> \u2014 a hike about 90% priced",
+      "when": "Tue\u2013Wed \u00b7 2026-12-08",
+      "kind": "calendar"
+     },
+     {
+      "tone": "c-cb",
+      "tag": "CPI",
+      "html": "<b>November CPI</b>",
+      "when": "Thu \u00b7 2026-12-10",
+      "kind": "calendar"
+     }
+    ],
+    "note": "<b>Huang testifies in public before the Senate Banking Committee on Thursday</b>, and Tesla holds its annual meeting. The <b>November jobs report</b> and the deadline for Nvidia's delayed quarterly filing come on Friday."
+   }
+  ],
+  "ondeck": "<b>Huang testifies in public before the Senate Banking Committee on Thursday</b>, and Tesla holds its annual meeting. The <b>November jobs report</b> and the deadline for Nvidia's delayed quarterly filing come on Friday.",
+  "note": null
+ },
+ "provenance": {
+  "macro": {
+   "asof": "2026-12-04 05:01 UTC",
+   "age_min": null
+  },
+  "gex": {
+   "asof": "2026-12-04 05:01 UTC",
+   "age_min": null
+  },
+  "stocks": {
+   "asof": "2026-12-04 05:10 UTC",
+   "age_min": null
+  },
+  "institutional_holdings": {
+   "asof": "2026-12-04 05:15 UTC",
+   "quarter": "2026-09-30"
+  },
+  "congress_trades": {
+   "asof": "2026-12-04 05:14 UTC",
+   "status": {
+    "written": "2026-12-04",
+    "dropped_impossible_dates": 0,
+    "sources": {
+     "House Clerk PTR": {
+      "rows": 10146,
+      "last_30d": 65,
+      "newest_tx": "2026-11-24",
+      "newest_filed": "2026-12-02"
+     },
+     "OGE 278-T via Open Cabinet": {
+      "rows": 8376,
+      "last_30d": 0,
+      "newest_tx": "2026-09-24",
+      "newest_filed": "2026-11-01"
+     },
+     "Senate eFD": {
+      "rows": 1039,
+      "last_30d": 7,
+      "newest_tx": "2026-11-11",
+      "newest_filed": "2026-11-29"
+     }
+    },
+    "quiet": [
+     "OGE 278-T via Open Cabinet"
+    ]
+   }
+  },
+  "wire": {
+   "asof": "2026-12-04 05:01 UTC"
+  }
+ },
+ "missing": [],
+ "changed": {
+  "first_pack": false,
+  "prev_date": "2026-12-03",
+  "changes": [
+   {
+    "kind": "screener",
+    "what": "new in the top setups",
+    "was": null,
+    "now": "KSS",
+    "why": "names the engine ranked highest that were not there yesterday"
+   }
+  ]
+ }
+}

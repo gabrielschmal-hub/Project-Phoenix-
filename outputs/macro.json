@@ -1,29 +1,29 @@
 {
- "asof": "2026-12-03 05:01 UTC",
+ "asof": "2026-12-04 05:01 UTC",
  "regime": "ENERGY_GRIND",
- "confidence": 51.3,
+ "confidence": 46.8,
  "confidence_note": "regime score, not a calibrated probability (A4)",
  "scores": {
-  "ENERGY_GRIND": 51.3,
+  "ENERGY_GRIND": 46.8,
   "POLICY_TIGHTENING": 39.2
  },
  "secondary_tag": null,
  "inputs": {
-  "wti_12m": 44.67,
-  "wti_3m": -4.98,
-  "wti_vs_2yr": 16.41,
+  "wti_12m": 39.03,
+  "wti_3m": -8.69,
+  "wti_vs_2yr": 11.92,
   "cpi_yoy": 3.72,
   "cpi_chg_3m": 0.37,
-  "spx_3m": -4.11,
-  "spx_1m": 0.33,
-  "dd": -5.25,
-  "trail_dd": -5.25,
-  "spx_off_low": 7.1,
+  "spx_3m": -4.05,
+  "spx_1m": 0.39,
+  "dd": -5.19,
+  "trail_dd": -5.19,
+  "spx_off_low": 7.17,
   "fresh_high": false,
   "us02_3m": 41.0,
   "real_3m": 42.0,
-  "vix": 18.38,
-  "vix_3m_chg": 26.5,
+  "vix": 18.46,
+  "vix_3m_chg": 27.05,
   "hy": 371.0
  },
  "explain": {
@@ -43,19 +43,19 @@
    {
     "key": "wti_vs_2yr",
     "label": "WTI vs 2yr",
-    "value": 16.41,
+    "value": 11.92,
     "op": ">",
     "threshold": 0,
-    "clear_by": 16.41,
+    "clear_by": 11.92,
     "ok": true
    },
    {
     "key": "wti_12m",
     "label": "WTI 12m",
-    "value": 44.67,
+    "value": 39.03,
     "op": ">",
     "threshold": 25,
-    "clear_by": 19.67,
+    "clear_by": 14.03,
     "ok": true
    }
   ],
@@ -69,23 +69,23 @@
    },
    {
     "if": "WTI vs 2yr falls below 0",
-    "now": 16.41,
+    "now": 11.92,
     "threshold": 0,
-    "distance": 16.41,
+    "distance": 11.92,
     "then": "ENERGY_GRIND no longer qualifies"
    },
    {
     "if": "WTI 12m falls below 25",
-    "now": 44.67,
+    "now": 39.03,
     "threshold": 25,
-    "distance": 19.67,
+    "distance": 14.03,
     "then": "ENERGY_GRIND no longer qualifies"
    }
   ],
   "runner_up": {
    "regime": "POLICY_TIGHTENING",
    "score": 39.2,
-   "behind_by": 12.1
+   "behind_by": 7.6
   }
  }
 }
