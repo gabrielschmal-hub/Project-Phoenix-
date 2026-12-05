@@ -84,9 +84,12 @@ def test_export_lists_documents_and_dedupes():
         _row("https://dup/r.pdf", "Morgan Stanley", "2026-11-18", "outlook", sha="b1"),                   # same bytes, other link
         _row("https://fed/old", "Federal Reserve", "2026-10-28", "central_bank", sha="c1", status="expired"),
         _row("https://x/thin", "ECB", "2026-11-01", "central_bank", sha="d1", status="thin"),
+        _row("https://gs/blocked", "Goldman Sachs", "2026-11-20", "article", sha="e1", status="blocked"),
     ]
     out = sr.build_export(rows, today=date(2026, 12, 5), retain_days=30)
-    assert out["n"] == 3
+    assert out["n"] == 4
+    gs = [d for d in out["docs"] if d["doc_url"] == "https://gs/blocked"][0]
+    assert gs["link_only"] and gs["file"] is None                # refused by the site: a link, never a download
     ms = [d for d in out["docs"] if d["inst"] == "Morgan Stanley"][0]
     assert ms["doc_url"] == "https://ms/r.pdf" and ms["source"] == "https://ms/page" and ms["fmt"] == "pdf"
     fed = [d for d in out["docs"] if d["inst"] == "Federal Reserve"][0]
@@ -115,3 +118,9 @@ def test_seed_file_is_clean():
 def test_bis_issue_urls():
     u = sr.bis_issue_urls(date(2026, 12, 5))
     assert u[-1][0].endswith("qr-202612") and len(u) == 3
+
+
+def test_queue_interleaves_institutions():
+    rows = [{"url": f"g{i}", "institution": "Goldman Sachs"} for i in range(5)] + \
+           [{"url": "f1", "institution": "Federal Reserve"}, {"url": "e1", "institution": "ECB"}]
+    assert [r["url"] for r in sr.queue_order(rows)][:3] == ["g0", "f1", "e1"]
