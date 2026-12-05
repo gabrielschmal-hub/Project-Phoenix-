@@ -62,6 +62,7 @@ PAUSE = 1.2            # seconds between requests to the same host: be polite
 MIN_WORDS = 350        # below this a page is a landing page / teaser, not a document
 MAX_CARD_CHARS = 90_000
 MIN_YEAR = 2026        # discovery ignores anything older
+REFUSED = (401, 403, 429)   # the site refuses automated access: respected, never retried or worked around
 
 # --------------------------------------------------------------------------- sources
 # mode "static": the listing is server-rendered, requests is enough.
@@ -92,7 +93,7 @@ SOURCES = [
     dict(inst="JPMorgan Asset Management", mode="static", lists=[], link=None, pdf=None,
          seeds=[("https://am.jpmorgan.com/content/dam/jpm-am-aem/global/en/insights/market-insights/investment-outlook-2027.pdf",
                  "2027 Investment Outlook: Still up, but a bumpier path", "outlook")]),
-    dict(inst="BlackRock Investment Institute", mode="browser", gate="blackrock",
+    dict(inst="BlackRock Investment Institute", mode="browser",
          lists=["https://www.blackrock.com/corporate/insights/blackrock-investment-institute/publications",
                 "https://www.blackrock.com/corporate/insights/blackrock-investment-institute/publications/outlook"],
          link=r"^https://www\.blackrock\.com/corporate/insights/blackrock-investment-institute/publications/[a-z0-9][a-z0-9-]{6,}/?$",
@@ -378,40 +379,6 @@ class Fetcher:
         finally:
             page.close()
 
-    def blackrock_gate(self):
-        """BlackRock's literature PDFs redirect to an attestation page until a role is chosen.
-        Choose 'Individual investor' / accept once in the browser; its cookies then carry."""
-        if "blackrock" in self.gates_done or not self.use_browser:
-            return
-        self.gates_done.add("blackrock")
-        page = self._browser_ctx().new_page()
-        try:
-            page.goto("https://www.blackrock.com/corporate/literature/whitepaper/bii-global-outlook-2026.pdf",
-                      wait_until="domcontentloaded", timeout=60_000)
-            for label in ("Individual Investor", "Individual investor", "I am an individual investor",
-                          "Accept", "I agree", "Agree", "Continue", "Proceed"):
-                try:
-                    loc = page.get_by_text(label, exact=False)
-                    if loc.count():
-                        loc.first.click(timeout=3000); page.wait_for_timeout(1500)
-                except Exception:
-                    pass
-        except Exception as e:
-            print(f"  blackrock gate: {str(e)[:120]}")
-        finally:
-            page.close()
-
-    def get_via_browser(self, url: str) -> tuple[int, str, bytes]:
-        """Fetch with the browser's cookies (after a gate)."""
-        if not self.use_browser:
-            return 0, "no browser", b""
-        self._wait(url)
-        try:
-            r = self._browser_ctx().request.get(url, timeout=60_000)
-            return r.status, r.headers.get("content-type", ""), r.body()
-        except Exception as e:
-            return 0, str(e)[:120], b""
-
     def close(self):
         try:
             if self._browser: self._browser.close()
@@ -468,6 +435,21 @@ def seed_rows(known: set[str]) -> list[dict]:
     return rows
 
 
+def queue_order(rows: list[dict]) -> list[dict]:
+    """Interleave institutions so one site cannot use up a run's whole budget (the first live
+    run spent all 120 fetches on Goldman refusals and never reached the Fed, ECB or JPMorgan)."""
+    by: dict[str, list[dict]] = {}
+    for r in rows:
+        by.setdefault(r["institution"], []).append(r)
+    out, i = [], 0
+    while any(i < len(v) for v in by.values()):
+        for v in by.values():
+            if i < len(v):
+                out.append(v[i])
+        i += 1
+    return out
+
+
 def source_for(inst: str) -> dict:
     return next((s for s in SOURCES if s["inst"] == inst), {})
 
@@ -478,13 +460,14 @@ def fetch_one(fx: Fetcher, db: Supa, row: dict, known: set[str], log: dict) -> l
     src = source_for(inst)
     is_pdf = url.lower().split("?")[0].endswith(".pdf")
     code, ctype, body = fx.get(url)
-    gated = is_pdf and (code != 200 or "pdf" not in ctype.lower() or not body.startswith(b"%PDF"))
-    if gated and src.get("gate") == "blackrock":
-        fx.blackrock_gate()
-        code, ctype, body = fx.get_via_browser(url)
-        gated = code != 200 or not body.startswith(b"%PDF")
+    # A PDF link that returns a web page is a terms/attestation gate. Not clicked through by a
+    # script: the entry is listed with a link and opens at the source.
+    gated = is_pdf and code == 200 and not body.startswith(b"%PDF")
     if code == 999:
         db.patch(url, {"status": "skipped", "error": "robots.txt disallows"}); return []
+    if code in REFUSED:
+        # Listed in the app as a link to the institution's own page; not downloaded.
+        db.patch(url, {"status": "blocked", "error": f"HTTP {code}: the site refuses automated downloads"}); return []
     if code != 200 or not body:
         db.patch(url, {"status": "gated" if gated and code == 200 else "failed", "error": f"HTTP {code} {ctype[:60]}"})
         return []
@@ -537,7 +520,7 @@ def cmd_collect(db: Supa, log: dict):
         if rows:
             db.upsert(rows)
         print(f"collect: {len(rows)} new rows queued")
-        todo = db.select("select=url,institution,title,subtype&status=eq.new&order=discovered_at.asc")
+        todo = queue_order(db.select("select=url,institution,title,subtype&status=eq.new&order=discovered_at.asc"))
         cap = int(os.environ.get("STREET_MAX_FETCH", "120"))
         seeded = {norm_url(r["url"]) for r in csv.DictReader(SEED.open())} if SEED.exists() else set()
         i = 0
@@ -736,8 +719,10 @@ def build_export(rows: list[dict], today: date | None = None, retain_days: int =
     today = today or date.today()
     docs = []
     for r in rows:
-        if r.get("status") not in ("fetched", "expired"):
+        if r.get("status") not in ("fetched", "expired", "blocked", "gated"):
             continue
+        if r.get("status") in ("blocked", "gated") and not r.get("title"):
+            continue                       # nothing useful to show without a title
         c = r.get("card") or {}
         sub = r.get("subtype") or c.get("subtype") or "article"
         path = r.get("storage_path")
@@ -751,6 +736,7 @@ def build_export(rows: list[dict], today: date | None = None, retain_days: int =
             "fmt": "pdf" if r["url"].lower().split("?")[0].endswith(".pdf") or (path or "").endswith(".pdf") else "html",
             "source": r.get("parent_url") or r["url"], "doc_url": r["url"],
             "file": path if r.get("status") == "fetched" else None,
+            "link_only": r.get("status") in ("blocked", "gated"),
             "fetched": fetched,
             "expires": (date.fromisoformat(fetched[:10]).toordinal() + retain_days) if fetched else None,
             "words": r.get("words"),
@@ -778,7 +764,7 @@ def build_export(rows: list[dict], today: date | None = None, retain_days: int =
 
 def cmd_export(db: Supa, log: dict):
     rows = db.select("select=url,institution,title,subtype,parent_url,published,words,sha256_16,card,status,storage_path,fetched_at"
-                     "&status=in.(fetched,expired)")
+                     "&status=in.(fetched,expired,blocked,gated)")
     out = build_export(rows, retain_days=RETAIN_DAYS)
     status = db.select("select=status")
     out["pipeline"] = {s: sum(1 for r in status if r["status"] == s) for s in sorted({r["status"] for r in status})}

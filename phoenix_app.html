@@ -5641,8 +5641,10 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
     var open = x.file && x.fmt==="pdf"
       ? '<button class="rs-btn sm st-pdf" data-path="'+stEsc(x.file)+'" type="button">PDF</button>'
       : '';
-    var src='<a class="rs-btn ghost sm" href="'+stEsc(x.fmt==="pdf"&&!x.file?x.doc_url:x.source)+'" target="_blank" rel="noopener">'+(x.fmt==="pdf"&&!x.file?"PDF at source":"Source")+' ↗</a>';
-    var note = x.fmt==="pdf" ? (x.file ? (x.expires?'kept until '+stDate(x.expires):'') : 'our copy removed after '+(ST.data.retain_days||30)+' days') : 'web article';
+    var atSrc=x.fmt==="pdf"&&!x.file;
+    var src='<a class="rs-btn ghost sm" href="'+stEsc(atSrc?x.doc_url:x.source)+'" target="_blank" rel="noopener">'+(atSrc?"PDF at source":"Open at source")+' ↗</a>';
+    var note = x.link_only ? 'link only — '+x.inst+' does not allow automated downloads'
+             : x.fmt==="pdf" ? (x.file ? (x.expires?'kept until '+stDate(x.expires):'') : 'our copy removed after '+(ST.data.retain_days||30)+' days') : 'web article';
     return '<div class="st-row" data-inst="'+stEsc(x.inst)+'" data-type="'+stEsc(x.type)+'">'+
       '<div class="st-meta"><span class="st-inst">'+stEsc(x.short)+'</span><span class="st-type">'+stEsc(x.type_label)+'</span><span>'+stDate(x.published)+'</span>'+(isNew?'<span class="st-newtag">New</span>':'')+'</div>'+
       '<div class="st-title">'+stEsc(x.title)+'</div>'+
