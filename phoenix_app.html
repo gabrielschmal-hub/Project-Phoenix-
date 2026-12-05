@@ -3134,6 +3134,34 @@ html.light .scr-book.on{background:#8F3F17!important;color:#FFFFFF!important;
   border-color:#8F3F17!important;font-weight:600}
 
 
+/* ================= STREET LIBRARY (inside Research) ================= */
+.st-newline{font-size:13.5px;line-height:1.5;color:var(--inkMed);background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gold);
+  border-radius:8px;padding:10px 13px;margin:0 0 14px}
+.st-newline b{color:var(--ink);font-weight:600}
+.st-newtag{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:1px 5px;margin-right:4px}
+.st-newgo{font-family:var(--mono);font-size:11px;color:var(--gold);text-decoration:none;white-space:nowrap}
+#page-research .st-h2{font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:28px;margin:0 0 6px;color:var(--ink)}
+#page-research .st-fresh{font-family:var(--mono);font-size:10.5px;color:var(--inkFade);line-height:1.6;margin:0 0 12px}
+#page-research .st-fresh b{color:var(--inkMed)}
+#page-research .st-filters{display:flex;flex-direction:column;gap:9px;margin:6px 0 10px}
+#page-research .st-srch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+#page-research .st-srch input{flex:1;min-width:0;background:none;border:0;outline:none;color:var(--ink);font-size:15px}
+#page-research .st-chips{display:flex;gap:6px;flex-wrap:wrap}
+#page-research .st-chip{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line2);
+  background:transparent;color:var(--inkMed);border-radius:999px;padding:6px 11px;cursor:pointer}
+#page-research .st-chip b{font-weight:400;color:var(--inkFade);margin-left:4px}
+#page-research .st-chip.on{color:var(--gold);border-color:var(--gold)}
+#page-research .st-month{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;color:var(--inkFade);text-transform:uppercase;margin:20px 0 4px}
+#page-research .st-row{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+#page-research .st-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--inkFade)}
+#page-research .st-inst{color:var(--gold);border:1px solid var(--gold);border-radius:4px;padding:1px 6px}
+#page-research .st-type{text-transform:uppercase;letter-spacing:.06em}
+#page-research .st-title{font-family:Georgia,'Times New Roman',serif;font-size:16.5px;line-height:1.3;color:var(--ink)}
+#page-research .st-sum{font-size:13px;color:var(--inkMed);line-height:1.45}
+#page-research .st-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#page-research .st-note{font-family:var(--mono);font-size:10px;color:var(--inkFade)}
+#page-research .st-empty{color:var(--inkLight);font-size:14px;padding:14px 0}
+
 /* ================= RESEARCH LIBRARY =================
    Every colour here is one of the app's own tokens. The first version
    hardcoded hex values sampled from the method doc, which do not match what
@@ -4269,7 +4297,7 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
     if(!PX_BOOTING) PX_LAST_PAGE=id;
     if(id==="launch") lcRender();
     if(id==="smart") rsSmartRender();
-    if(id==="research") initResearch();
+    if(id==="research"){ initResearch(); if(!PX_BOOTING) initStreet(); }
     if(id==="mission"){ try{ trLoad(function(){ mcRender(); }); }catch(e){ try{ mcRender(); }catch(e2){} } }
     var hero=document.getElementById("px-hero");
     /* The hero is retired. It carried the quote, a Regime card, a Net Gamma
@@ -4353,6 +4381,7 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
   // drift marker instead, because a dated argument must not be repriced.
   var RESEARCH_HTML =
     '<div class="rs-wrap">'+
+      '<div id="stNew"></div>'+
       '<div class="rs-panel"><div class="rs-head">'+
         '<div class="rs-kick">RESEARCH LIBRARY</div>'+
         '<h1 id="rsTitle">Research</h1>'+
@@ -4373,6 +4402,7 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
       '<div class="rs-empty rs-hidden" id="rsEmpty"><p>No report matches that.</p>'+
         '<p class="sub">Try a ticker, a sector, or clear the filters.</p>'+
         '<button class="rs-btn ghost" id="rsReset" type="button">Clear filters</button></div>'+
+      '<div id="stRoot"></div>'+
     '</div>';
 
   var RS = {loaded:false, data:null, kind:"all"};
@@ -5562,6 +5592,116 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
     el.querySelectorAll("button.sm-g[data-ctk]").forEach(function(b){ b.onclick=function(){ smCongDetail(this.dataset.ctk,this.dataset.mem); }; });
     el.querySelectorAll(".sm-who").forEach(function(b){ b.style.cursor="pointer"; b.onclick=function(){ smProfile(this.dataset.kind,this.dataset.name); }; });
     spNewStrip();
+  }
+
+  // ================= STREET LIBRARY (bank / asset-manager / central-bank PDFs) =================
+  // Reads outputs/street_research.json (street_research.py, Mon + Thu). The files sit in the
+  // PRIVATE Supabase bucket "street"; a PDF opens through a one-hour signed link, which only a
+  // signed-in, allow-listed user can mint. Originals are deleted after retain_days: the entry
+  // stays and opens at the institution's own page.
+  var ST = {data:null, inst:"all", type:"all", q:"", wired:false};
+  var ST_SEEN_KEY="pxStreetSeen";
+  function stEsc(x){ return String(x==null?"":x).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function stDate(d){ if(!d) return "undated"; var t=new Date(d+"T12:00:00Z"); return isNaN(t)?d:t.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}); }
+  function stSeen(){ try{ return localStorage.getItem(ST_SEEN_KEY)||""; }catch(e){ return ""; } }
+  function stMarkSeen(){ try{ localStorage.setItem(ST_SEEN_KEY,new Date().toISOString().slice(0,16)); }catch(e){} }
+  // New = collected after the last visit to Research (first visit: the last 7 days).
+  function stNewDocs(d){
+    var seen=stSeen(), since=seen||new Date(Date.now()-7*864e5).toISOString().slice(0,16);
+    return (d.docs||[]).filter(function(x){ return x.fetched && x.fetched>since; })
+      .sort(function(a,b){ return (b.published||"")<(a.published||"")?-1:1; });
+  }
+  function stNewHTML(list, compact){
+    if(!list.length) return "";
+    var shown=list.slice(0,compact?3:4).map(function(x){ return '<b>'+stEsc(x.title)+'</b> from '+stEsc(x.inst); });
+    var more=list.length-shown.length;
+    return '<div class="st-newline"><span class="st-newtag">New</span> '+shown.join(" · ")+(more>0?' · and '+more+' more':'')+' available'+
+      (compact?' <a href="#research" class="st-newgo">open Research →</a>':'')+'</div>';
+  }
+  function stLoad(){ return getJSON("street_research").then(function(d){ ST.data=d; return d; }); }
+  // Mission Control line
+  function stNewInto(id){
+    stLoad().then(function(d){ var el=document.getElementById(id); if(el) el.innerHTML=stNewHTML(stNewDocs(d), true); })
+      .catch(function(){});
+  }
+  function stOpen(path, btn){
+    var tok=(typeof pxAuthToken==="function")?pxAuthToken():null;
+    if(!tok){ if(typeof pxAuthModal==="function") pxAuthModal(); else alert("Sign in to open the PDFs."); return; }
+    var w=window.open("about:blank","_blank");            // opened inside the tap, so Safari does not block it
+    var lab=btn?btn.textContent:""; if(btn) btn.textContent="…";
+    fetch(SUPA.url+"/storage/v1/object/sign/street/"+path.split("/").map(encodeURIComponent).join("/"),
+      {method:"POST", headers:{apikey:SUPA.key, Authorization:"Bearer "+tok, "Content-Type":"application/json"},
+       body:JSON.stringify({expiresIn:3600})})
+    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+    .then(function(j){ var u=SUPA.url+"/storage/v1"+(j.signedURL||j.signedUrl); if(w) w.location=u; else location.href=u; })
+    .catch(function(e){ if(w) w.close(); alert("Could not open the file ("+e.message+")."); })
+    .then(function(){ if(btn) btn.textContent=lab; });
+  }
+  function stRow(x, isNew){
+    var open = x.file && x.fmt==="pdf"
+      ? '<button class="rs-btn sm st-pdf" data-path="'+stEsc(x.file)+'" type="button">PDF</button>'
+      : '';
+    var src='<a class="rs-btn ghost sm" href="'+stEsc(x.fmt==="pdf"&&!x.file?x.doc_url:x.source)+'" target="_blank" rel="noopener">'+(x.fmt==="pdf"&&!x.file?"PDF at source":"Source")+' ↗</a>';
+    var note = x.fmt==="pdf" ? (x.file ? (x.expires?'kept until '+stDate(x.expires):'') : 'our copy removed after '+(ST.data.retain_days||30)+' days') : 'web article';
+    return '<div class="st-row" data-inst="'+stEsc(x.inst)+'" data-type="'+stEsc(x.type)+'">'+
+      '<div class="st-meta"><span class="st-inst">'+stEsc(x.short)+'</span><span class="st-type">'+stEsc(x.type_label)+'</span><span>'+stDate(x.published)+'</span>'+(isNew?'<span class="st-newtag">New</span>':'')+'</div>'+
+      '<div class="st-title">'+stEsc(x.title)+'</div>'+
+      (x.summary?'<div class="st-sum">'+stEsc(x.summary)+'</div>':'')+
+      '<div class="st-acts">'+open+src+'<span class="st-note">'+stEsc(note)+(x.words?' · '+Math.round(x.words/100)/10+'k words':'')+'</span></div></div>';
+  }
+  function stRender(){
+    var d=ST.data, el=document.getElementById("stList"); if(!el||!d) return;
+    var q=ST.q.trim().toLowerCase(), newIds={};
+    (ST.newList||[]).forEach(function(x){ newIds[x.id]=1; });
+    var docs=(d.docs||[]).filter(function(x){
+      return (ST.inst==="all"||x.inst===ST.inst) && (ST.type==="all"||x.type===ST.type) &&
+             (!q||(x.inst+" "+x.title+" "+(x.summary||"")).toLowerCase().indexOf(q)>-1); });
+    if(!docs.length){ el.innerHTML='<div class="st-empty">Nothing matches that.</div>'; return; }
+    var html="", cur=null;
+    docs.forEach(function(x){
+      var m=x.published?new Date(x.published+"T12:00:00Z").toLocaleDateString("en-GB",{month:"long",year:"numeric"}):"Undated";
+      if(m!==cur){ html+='<div class="st-month">'+stEsc(m)+'</div>'; cur=m; }
+      html+=stRow(x, !!newIds[x.id]); });
+    el.innerHTML=html;
+    el.querySelectorAll(".st-pdf").forEach(function(b){ b.onclick=function(){ stOpen(this.dataset.path, this); }; });
+  }
+  function stChips(id, counts, labels, key){
+    var el=document.getElementById(id); if(!el) return;
+    var keys=Object.keys(counts||{}).sort(function(a,b){ return counts[b]-counts[a]; });
+    var tot=keys.reduce(function(s,k){ return s+counts[k]; },0);
+    el.innerHTML='<button class="st-chip on" data-v="all" type="button">All <b>'+tot+'</b></button>'+keys.map(function(k){
+      return '<button class="st-chip" data-v="'+stEsc(k)+'" type="button">'+stEsc(labels[k]||k)+' <b>'+counts[k]+'</b></button>'; }).join("");
+    el.querySelectorAll(".st-chip").forEach(function(b){ b.onclick=function(){
+      ST[key]=this.dataset.v; el.querySelectorAll(".st-chip").forEach(function(x){ x.classList.toggle("on",x===b); }); stRender(); }; });
+  }
+  // Research page section. Runs on every visit: the New line shows what arrived since the
+  // last visit, THEN the visit is recorded.
+  function initStreet(){
+    var root=document.getElementById("stRoot"), top=document.getElementById("stNew"); if(!root) return;
+    stLoad().then(function(d){
+      ST.newList=stNewDocs(d);
+      if(top) top.innerHTML=stNewHTML(ST.newList,false);
+      stMarkSeen();
+      var mc=document.getElementById("mcStreetNew"); if(mc) mc.innerHTML="";
+      if(ST.wired){ stRender(); return; }
+      ST.wired=true;
+      var docs=d.docs||[];
+      root.innerHTML=
+        '<div class="rs-kick" style="margin:34px 0 6px">STREET LIBRARY</div>'+
+        '<h2 class="st-h2">Bank and central-bank research</h2>'+
+        '<div class="st-fresh"><b>'+(d.n||0)+'</b> documents from Goldman Sachs, Morgan Stanley, JPMorgan, BlackRock, the Fed, ECB and BIS · updated '+stEsc(d.asof||"—")+
+          '<br>PDFs open for signed-in users and are kept '+(d.retain_days||30)+' days, then the entry links to the source. Public research, unedited; nothing here is a recommendation.</div>'+
+        '<div class="st-filters"><div class="st-srch"><input id="stQ" type="search" placeholder="Search bank, title…" autocomplete="off"></div>'+
+          '<div class="st-chips" id="stInst"></div><div class="st-chips" id="stType"></div></div>'+
+        '<div id="stList"></div>';
+      var c=d.counts||{};
+      stChips("stInst", c.institution, {}, "inst");
+      stChips("stType", c.type, {outlook:"Outlooks",report:"Reports",article:"Articles",podcast:"Podcasts",central_bank:"Central banks"}, "type");
+      document.getElementById("stQ").addEventListener("input",function(){ ST.q=this.value; stRender(); });
+      stRender();
+    }).catch(function(e){
+      root.innerHTML='<div class="st-empty" style="margin-top:30px">Street library: no documents yet — run “Phoenix Street Research” once in GitHub Actions.</div>';
+    });
   }
 
   function initResearch(){
@@ -10423,10 +10563,12 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
      filled the screen with "waiting on macro_series.json" instead of saying anything. */
   var MC_HTML =
     '<div class="mcw">'+
+      '<div id="mcStreetNew"></div>'+
       '<div id="mcBrief" class="mcna">loading\u2026</div>'+
     '</div>' 
 
   function initMC(){
+    try{ stNewInto("mcStreetNew"); }catch(e){}
     Promise.all([getJSON("gex").catch(function(){return null;}),
                  getJSON("dayscore").catch(function(){return null;})]).then(function(r){
       var ov=((r[0]||{}).overview)||{};
