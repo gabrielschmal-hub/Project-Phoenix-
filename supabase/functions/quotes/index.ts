@@ -1,7 +1,10 @@
 
 // Phoenix fast lane — quotes
-// Every 5 minutes during US regular session: pull the active watch list from
-// Finnhub, upsert prices_live, stamp a heartbeat. Everything else exits early.
+// Every 5 minutes: pull the active watch list from Finnhub, upsert prices_live,
+// stamp a heartbeat. Hours (6 Dec 2026, 23/5 trading): the US regular session
+// as before, PLUS 06:00-23:00 Italy time Mon-Fri for MME-X (arm X). Each
+// intraday row now carries quote_ts, the quote's own time, so a stale overnight
+// quote is recognisable as stale. The v1.5.0 engine reads regular-session rows only.
 //
 // Order of gates, cheapest first:
 //   1. freeze switch        (system_state.mode)
@@ -30,10 +33,24 @@ function etNow(): { dow: number; minutes: number; stamp: string } {
   return { dow, minutes, stamp: `${get("weekday")} ${get("hour")}:${get("minute")} ET` };
 }
 
+function romeNow(): { dow: number; minutes: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Rome",
+    weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const dows = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return { dow: dows.indexOf(get("weekday")),
+           minutes: (parseInt(get("hour"), 10) % 24) * 60 + parseInt(get("minute"), 10) };
+}
+
 function marketOpen(): { open: boolean; stamp: string } {
   const { dow, minutes, stamp } = etNow();
-  const open = dow >= 1 && dow <= 5 && minutes >= 9 * 60 + 30 && minutes < 16 * 60;
-  return { open, stamp };
+  const rth = dow >= 1 && dow <= 5 && minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+  // MME-X window: 06:00-23:00 Europe/Rome, Monday to Friday (23/5 US trading from 6 Dec 2026)
+  const r = romeNow();
+  const xwin = r.dow >= 1 && r.dow <= 5 && r.minutes >= 6 * 60 && r.minutes < 23 * 60;
+  return { open: rth || xwin, stamp };
 }
 
 // Second lane (17 Nov 2026): the Sector Top 5 names added to the MME map live in bucket "sector5" and are
@@ -204,7 +221,7 @@ Deno.serve(async (req: Request) => {
     // This is what the tape sparklines draw, and what the MME forward test settles fills and stops from:
     // a review after a holiday Monday must still find Friday's session.
     const hist = rows.map((r) => ({
-      ticker: r.ticker, ts: r.updated_at, last: r.last }));
+      ticker: r.ticker, ts: r.updated_at, last: r.last, quote_ts: r.quote_ts ?? null }));
     const { error: herr } = await SB.from("prices_intraday").insert(hist);
     if (herr) console.error("intraday insert:", herr.message);
     await SB.from("prices_intraday").delete()
