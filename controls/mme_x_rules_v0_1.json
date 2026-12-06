@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "rule_set": "MME-X",
+  "version": "0.1",
+  "status": "experimental forward test — no backtest exists or is possible (US stocks trade 23/5 only from 6 Dec 2026)",
+  "approved_note": "Gabriel, 6 Dec 2026: an MME arm that uses the extended market, run 06:00-23:00 Italy time, nothing while we sleep",
+  "start": "2026-12-07",
+  "arm": "X",
+  "name": "Extended hours (23/5)",
+  "accounts": [2000, 10000],
+  "window_rome": {"from": "06:00", "to": "23:00", "days": "Mon-Fri, US trading dates only"},
+  "check_every_min": 15,
+  "entry": {
+    "base": "arm C: every MME v1.5.0 entry rule except R01 (SPX colour) — the S&P 500 index is not calculated overnight",
+    "band_only": true,
+    "note_band": "in the band = buy at the quote; above the band = wait for the next check; no resting limit orders",
+    "one_per_ticker_per_trade_date": true,
+    "trade_date": "the US trade date of the session: after 20:00 ET it is the next trading day (overnight trades carry the next date)"
+  },
+  "levels": "the latest morning map (mme_map.json + mme_chains.json): walls, flip and EM come from option open interest, which does not change overnight",
+  "stop": {
+    "initial": "support wall - 1 EM (as arm C)",
+    "watched": "at every check, on the live quote, in any session inside the window",
+    "exit_price": "the quote seen at the check (not the stop level): checks are 15 minutes apart and overnight books are thin",
+    "review": "each morning: R10, R11 and T1 (trailing) with the official regular-session close, today's walls and EM — same as arm C"
+  },
+  "quotes": {
+    "source": "Supabase prices_intraday (Finnhub quote lane, every 5 minutes, extended to the window)",
+    "fresh_min": 20,
+    "rule": "a price is used only if the quote's own timestamp is at most fresh_min old; a stale overnight quote is logged, never traded"
+  },
+  "costs": {
+    "commission": "as MME v1.5.0 ($1 per round trip)",
+    "slip_rth": "as MME v1.5.0",
+    "spread_outside_rth": 0.0015,
+    "spread_note": "assumed 0.15% per side outside the regular session for wider overnight/pre/post spreads; logged on every fill so it can be replaced by measured spreads later"
+  },
+  "sessions_et": {"overnight": ["21:00", "04:00"], "pre": ["04:00", "09:30"], "regular": ["09:30", "16:00"], "post": ["16:00", "20:00"], "pause": ["20:00", "21:00"]},
+  "questions": [
+    "QX1: does MME find more setups when it can act outside 09:30-16:00 ET, or the same ones earlier?",
+    "QX2: do walls hold outside the regular session, when no single-stock options trade and dealers hedge less?",
+    "QX3: what do entries and stops cost by session (fills, slippage, gaps between checks)?",
+    "QX4: compared with arm C (same rules, regular session only), better, worse or the same?"
+  ]
+}
