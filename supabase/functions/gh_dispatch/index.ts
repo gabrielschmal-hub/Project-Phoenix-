@@ -13,6 +13,7 @@ const REPO = "gabrielschmal-hub/Project-Phoenix-";
 const ALLOWED: Record<string, Record<string, string>> = {
   "daily.yaml": { scheduled: "true" },   // the morning run: opens the options forward test (18 Nov 2026)
   "mme-test.yaml": { force: "false" },
+  "mme-x.yaml": {},                     // MME-X, the 23/5 arm: every 15 min, 06-23 Italy (6 Dec 2026)
 };
 
 const SB = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
