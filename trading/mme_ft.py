@@ -311,6 +311,15 @@ def review_stop(stop, walls, prev_close, prev_high, em, R, trail=False, fill=Non
 
 # ============================================================ calendar
 
+def in_rth(ts):
+    """09:30-16:00 ET (the regular session). From 6 Dec 2026 the 5-minute lane also records pre-market, after-hours
+    and overnight quotes for arm X; every v1.5.0 / S5 rule is defined on the regular session only."""
+    if ET is None:
+        return True
+    t = ts.astimezone(ET)
+    return (9, 30) <= (t.hour, t.minute) <= (16, 0)
+
+
 def is_trading_day(d, R):
     return d.weekday() < 5 and d.isoformat() not in set(R.get("holidays", []))
 
@@ -439,13 +448,17 @@ class Data:
         for r in rows:
             try:
                 ts = datetime.fromisoformat(str(r["ts"]).replace("Z", "+00:00"))
+                if not in_rth(ts):
+                    continue          # 23/5: the quote lane now also runs outside the session; these rules are RTH-only
                 out.setdefault(r["ticker"], []).append((ts, float(r["last"])))
             except Exception:
                 pass
         return out
 
     def trades(self, statuses=("open", "pending")):
-        return self.get("mme_ft_trades", {"select": "*", "status": "in.(" + ",".join(statuses) + ")", "order": "id.asc"})
+        # arm X (MME-X, trading/mme_x.py, 23/5) has its own engine: this engine never settles, reviews or cuts it
+        return self.get("mme_ft_trades", {"select": "*", "status": "in.(" + ",".join(statuses) + ")", "arm": "neq.X",
+                                          "order": "id.asc"})
 
     def all_trades(self):
         return self.get("mme_ft_trades", {"select": "*", "order": "id.asc"})
