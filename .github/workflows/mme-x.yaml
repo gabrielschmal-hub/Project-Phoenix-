@@ -1,0 +1,36 @@
+name: MME-X (23/5 arm, every 15 min 06-23 Italy)
+
+# MME-X, the extended-hours arm of the MME forward test (controls/mme_x_rules_v0_1.json, trading/mme_x.py).
+# Supabase pg_cron fires this every 15 minutes (job phoenix-mme-x: px_dispatch('mme-x.yaml')); the engine itself
+# decides from the clock: 06:00-23:00 Europe/Rome, Monday to Friday, US trade dates only. Outside that it exits at once.
+# Reads the latest committed levels (mme_map.json, mme_chains.json) and the 5-minute quotes in Supabase; writes only
+# to Supabase (no commit), so it never races the daily run's push.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mme-x
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install requests
+      - name: MME-X check
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MME_NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MME_EMAIL: ${{ secrets.MME_EMAIL }}
+        run: python -m trading.mme_x
