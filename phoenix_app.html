@@ -12120,8 +12120,9 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
   var MT_ARMS=[["A","Rules as written","Primary control · Q1"],["B","Trailing exit","Primary test, live intent · Q2"],
                ["C","SPX any colour","Shadow · Q3"],["D","Earnings rule off","Shadow · Q4"],["E","Random dip","Benchmark · Q5"],
                ["G","Min risk $10","Shadow · Q6"],["H","Hold through RED","Shadow · Q8"],
-               ["S5","S5 v1.0 · 2×ATR stop, 2R target","Frozen backtest winner · live from 30 Nov"]];
-  var MT_COL={A:"#9AA7B4",B:"#D37736",C:"#4A86D0",D:"#B07CD8",E:"#6C7A89",G:"#3FBF77",H:"#E0B341",S5:"#2962FF",SPY:"#E7EEF6",QQQ:"#7FA7C9"};
+               ["S5","S5 v1.0 · 2×ATR stop, 2R target","Frozen backtest winner · live from 30 Nov"],
+               ["X","MME-X · 23/5 extended hours","Experimental · 06–23 Italy · from 7 Dec"]];
+  var MT_COL={A:"#9AA7B4",B:"#D37736",C:"#4A86D0",D:"#B07CD8",E:"#6C7A89",G:"#3FBF77",H:"#E0B341",S5:"#2962FF",X:"#E0559A",SPY:"#E7EEF6",QQQ:"#7FA7C9"};
   function mtE(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
   function mtUsd(v,sign){ if(v==null||isNaN(v)) return "—"; var s=Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); return (v<0?"−$":(sign&&v>0?"+$":"$"))+s; }
   function mtCls(v){ return v>0?"pos":(v<0?"neg":""); }
@@ -12213,6 +12214,9 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
     var chkPlaced=chk.reduce(function(a,d){ return a+(((d.data||{}).placed)||[]).length; },0);
     var mor=D.days.filter(function(d){ return d.kind==="morning"; }), lastM=mor.length?mor[mor.length-1]:null;
     var ser=mtEquitySeries(D.days), cur=ser.length?ser[ser.length-1].eq:{};
+    // MME-X (arm X, trading/mme_x.py) keeps its own day rows: the latest x_day carries its equity
+    var xd=D.days.filter(function(d){ return d.kind==="x_day"&&d.data&&d.data.equity; });
+    if(xd.length){ cur=Object.assign({},cur); cur.X=xd[xd.length-1].data.equity.X; }
     var start=(MT.data.contract&&MT.data.contract.start)||"2026-11-16", nDays=dec.filter(function(d){ return d.d>=start&&!d.dry; }).length;
     var spx=L.spx||{}, col=spx.colour||"—";
     var status=D.live?('<b>Live</b> · trading day '+nDays+' of at least 60 (and 30 closed Arm B trades)')

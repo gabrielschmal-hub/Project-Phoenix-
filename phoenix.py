@@ -838,6 +838,58 @@ def last_trading_day(d=None):
 
 
 # ============================================================
+# 23/5 TRADING (from Sunday 6 Dec 2026, 21:00 ET)
+# Nasdaq, NYSE Arca, Cboe EDGX, MEMX and 24X now trade US stocks 23 hours a day:
+# an overnight session 21:00-04:00 ET, then pre-market, the regular session, after-hours,
+# and a one-hour pause 20:00-21:00 ET. Overnight trades carry the NEXT day's trade date.
+# Phoenix's rules (walls, flips, stops, R10/R11, gates) are all defined on REGULAR-session
+# prices, so two things must hold:
+#   1. a daily bar is only kept once its regular session has closed - a vendor can now show
+#      a "Monday" bar at 02:00 UTC on Monday built from overnight trades;
+#   2. the map SHOWS the live market price (overnight prints included, labelled), and keeps the
+#      official regular-session close next to it ("close", "close_date"): the price on screen is
+#      the market's, the rules that are defined on closes read the close.
+# ============================================================
+SESSION_CLOSE_ET = (16, 15)     # 16:00 close + a 15-minute settle for the official close
+
+
+def last_closed_session(now=None):
+    """The most recent US trading day whose regular session (09:30-16:00 ET) has closed."""
+    import datetime
+    from zoneinfo import ZoneInfo
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=datetime.timezone.utc)
+    et = now.astimezone(ZoneInfo("America/New_York"))
+    d = et.date()
+    if is_trading_day(d) and (et.hour, et.minute) >= SESSION_CLOSE_ET:
+        return d
+    d -= datetime.timedelta(1)
+    while not is_trading_day(d):
+        d -= datetime.timedelta(1)
+    return d
+
+
+def _closed_cutoff():
+    """ISO date of the last closed session; bars dated after it are not closes yet."""
+    try:
+        return last_closed_session().isoformat()
+    except Exception:
+        return "9999-12-31"          # never let the guard itself break a run
+
+
+# GEX spot: official regular-session closes seen earlier in this run, {TICKER: (date, close)}.
+_OFFICIAL_CLOSE = {}
+
+
+def note_official_close(ticker, date_s, close):
+    if ticker and date_s and close:
+        cur = _OFFICIAL_CLOSE.get(ticker.upper())
+        if cur is None or date_s >= cur[0]:
+            _OFFICIAL_CLOSE[ticker.upper()] = (date_s, float(close))
+
+
+# ============================================================
 # GROUP STRENGTH — is the signal's sector and industry actually leading?
 # The industry gate asks whether a group ranks well inside our own universe. It
 # let through Major banks (1 win in 14) and Other metals (0 in 8) while Marine
@@ -6263,12 +6315,13 @@ def _yf_fill_last(sym, bars, tries=3, pause=4.0, scale=1.0):
 
             o, h, l, cl, v = c("Open"), c("High"), c("Low"), c("Close"), c("Volume")
             added = 0
+            cutoff = _closed_cutoff()
             for ts in d.index:
                 try:
                     ds = ts.strftime("%Y-%m-%d")
                 except AttributeError:
                     ds = str(ts)[:10]
-                if ds in have:
+                if ds in have or ds > cutoff:
                     continue
                 try:
                     cv = float(cl.loc[ts]) * scale
@@ -6324,6 +6377,7 @@ def run_spx_daily(period="1y"):
             return c
         o, h, l, cl, v = (col("Open"), col("High"), col("Low"),
                           col("Close"), col("Volume"))
+        _spx_cutoff = _closed_cutoff()
         bars = []
         for d in df.index:
             def g(series):
@@ -6341,7 +6395,7 @@ def run_spx_daily(period="1y"):
             ov, hv, lv, cv = g(o), g(h), g(l), g(cl)
             try: vv = int(float(v.loc[d]))
             except Exception: vv = None
-            if cv is None:
+            if cv is None or gd(d) > _spx_cutoff:
                 continue
             bars.append({"date": gd(d), "o": ov, "h": hv, "l": lv, "c": cv, "v": vv})
         write_json_guarded("spx_daily", {"symbol": "SPX", "bars": bars,
@@ -6995,6 +7049,7 @@ def _pull_daily_batch(batch, period, out):
                          group_by="ticker", auto_adjust=True, threads=True, progress=False)
         if df is None or len(df) == 0:
             return ok
+        cutoff = _closed_cutoff()            # 23/5: no bar for a session that has not closed
         for t in batch:
             try:
                 sub = df if len(batch) == 1 else df[t]
@@ -7003,6 +7058,8 @@ def _pull_daily_batch(batch, period, out):
                     continue
                 rows = []
                 for dt, row in sub.iterrows():
+                    if dt.strftime("%Y-%m-%d") > cutoff:
+                        continue
                     try:
                         c = float(row["Close"])
                         if _isnan(c):
@@ -7018,6 +7075,7 @@ def _pull_daily_batch(batch, period, out):
                 if rows:
                     out[t] = rows
                     ok.add(t)
+                    note_official_close(t, rows[-1][0], rows[-1][4])
             except Exception:
                 continue
     except Exception:
@@ -10761,12 +10819,58 @@ def _cboe_chain(symbol):
     data = j.get("data") or {}
     chain = data.get("options") or []
     try:
-        spot = float(data.get("current_price") or data.get("close"))
+        spot = float(data.get("current_price") or data.get("close"))      # the live market price
     except Exception:
         return None, [], "no spot"
+    close, src = cboe_spot(symbol, data)                                  # the official close beside it
+    _CBOE_SPOT_SRC[src] = _CBOE_SPOT_SRC.get(src, 0) + 1
+    _SPOT_CLOSE[(symbol or "").upper().lstrip("_")] = (close, src, _closed_cutoff())
     if not chain:
         return spot, [], "empty chain"
     return spot, chain, "ok"
+
+
+_CBOE_SPOT_SRC = {}
+_SPOT_CLOSE = {}          # {TICKER: (official close, source, session date)} for this run
+
+
+def cboe_spot(symbol, data, closes=None, cutoff=None):
+    """
+    The official regular-session close shown next to the live spot. Since 23/5 trading the
+    CBOE quote's current_price is an OVERNIGHT print when the 05:25 UTC map runs (00:25 ET);
+    it already used to be an after-hours one (INTC map 61.80 against a 62.54 close, 2 Dec 2026).
+    The map keeps that live price as its spot and stores this close beside it. Order:
+      1. the official regular-session close for the last closed session, from this run's
+         daily bars (fetch_daily_bars_yfinance records them);
+      2. the same close from outputs/charts/<T>.json, written by the morning run (what a
+         gex-only run has);
+      3. current_price, the old behaviour, as the last resort. (CBOE's own "close" field is
+         not used: what it holds during the overnight session is unverified.)
+    Indexes (_SPX, _VIX) are not calculated overnight, so their current_price is the close.
+    """
+    closes = _OFFICIAL_CLOSE if closes is None else closes
+    cutoff = cutoff or _closed_cutoff()
+    sym = (symbol or "").upper().lstrip("_")
+    def num(x):
+        try:
+            v = float(x)
+            return v if v > 0 else None
+        except Exception:
+            return None
+    if not (symbol or "").startswith("_"):
+        rec = closes.get(sym)
+        if rec and rec[0] == cutoff:
+            return rec[1], "official_close"
+        try:
+            import json as _json
+            with open(os.path.join(OUTPUTS_DIR, "charts", f"{sym}.json")) as f:
+                ch = (_json.load(f).get("chart") or {}).get("daily") or {}
+            if ch.get("d") and ch["d"][-1] == cutoff and num(ch["c"][-1]):
+                return float(ch["c"][-1]), "chart_close"
+        except Exception:
+            pass
+    c = num(data.get("current_price")) or num(data.get("close"))
+    return (c, "current_price") if c else (None, "none")
 
 
 def run_gex_ticker(sym, out_dir=None):
@@ -10789,7 +10893,10 @@ def run_gex_ticker(sym, out_dir=None):
     if res.get("error"):
         return None, res["error"]
     res["ticker"] = sym
-    res["spot"] = round(spot, 2)
+    res["spot"] = round(spot, 2)                       # live market price at the run (any session)
+    _c = _SPOT_CLOSE.get(symbol.upper().lstrip("_"))
+    if _c and _c[0]:
+        res["close"], res["close_src"], res["close_date"] = round(_c[0], 2), _c[1], _c[2]
     res["asof"] = _now()
     res["source"] = "CBOE delayed chain (free) - real OI"
     prof = res.get("profile") or []
@@ -10842,6 +10949,7 @@ def _mme_row(tk, g, em1, stale_days):
             "em": round(em, 2), "em_src": "options" if em1 else "1.5% stand-in",
             "dist_flip_em": round(dist, 1), "regime": regime, "status": status, "level": level,
             "net_gex_B": ov.get("net_gex_B"), "asof": g.get("asof"), "stale_days": stale_days,
+            "close": g.get("close"), "close_date": g.get("close_date"),
             "pct_to_resist": (round((resist / spot - 1) * 100, 1) if resist else None),
             "pct_to_support": (round((support / spot - 1) * 100, 1) if support else None)}
 
@@ -12042,6 +12150,8 @@ def _ic_hist(tickers, today):
                 except Exception:
                     frame["V"] = 0
                 frame = frame.dropna(subset=["C", "H", "L", "O"])
+                _cut = _closed_cutoff()
+                frame = frame[[str(x)[:10] <= _cut for x in frame.index]]
                 C = [float(v) for v in frame["C"].values]; H = [float(v) for v in frame["H"].values]
                 L = [float(v) for v in frame["L"].values]; O = [float(v) for v in frame["O"].values]
                 V = [float(v or 0) for v in frame["V"].fillna(0).values]; D = [str(x)[:10] for x in frame.index]
@@ -14718,7 +14828,8 @@ def run_gex_stocks_cboe(tickers=None, limit=None):
             seen.add(t); order.append(t)
     order = order[:limit]
     first_fail = None
-    print(f"[gexc] per-ticker GEX for {len(order)} names (cap {limit}) - open positions, then Elliott's list")
+    print(f"[gexc] per-ticker GEX for {len(order)} names (cap {limit}) - open positions, then Elliott's list; "
+          f"spot = regular-session close of {_closed_cutoff()} where available (23/5)")
     # A chain file for a name that is NOT on today's list is a leftover from a
     # day when that name was a screener candidate; left in place it shows on
     # the ticker page as STALE for weeks (BAC was the case). Remove leftovers
@@ -14759,7 +14870,7 @@ def run_gex_stocks_cboe(tickers=None, limit=None):
             print(f"[gexc]   {i+1}/{len(order)}  ok={ok} thin={thin} fail={fail}")
         time.sleep(0.35)
     print(f"[gexc] wrote {ok} per-ticker GEX files "
-          f"({thin} thin chains, {fail} failures)")
+          f"({thin} thin chains, {fail} failures) · spot sources {_CBOE_SPOT_SRC}")
     try:
         _open = [t for t in order[:12]]
         _have = [t for t in _open if os.path.exists(os.path.join(out_dir, t.replace("/", "-").replace(".", "-") + ".json"))]
