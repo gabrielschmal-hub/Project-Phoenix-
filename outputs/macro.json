@@ -1,91 +1,106 @@
 {
- "asof": "2026-12-07 05:01 UTC",
- "regime": "ENERGY_GRIND",
- "confidence": 46.3,
+ "asof": "2026-12-08 05:01 UTC",
+ "regime": "POLICY_TIGHTENING",
+ "confidence": 41.7,
  "confidence_note": "regime score, not a calibrated probability (A4)",
  "scores": {
-  "ENERGY_GRIND": 46.3,
-  "POLICY_TIGHTENING": 39.2
+  "POLICY_TIGHTENING": 41.7
  },
- "secondary_tag": null,
+ "secondary_tag": "INFLATIONARY",
  "inputs": {
-  "wti_12m": 38.4,
-  "wti_3m": -9.11,
-  "wti_vs_2yr": 11.42,
+  "wti_12m": 42.04,
+  "wti_3m": -18.45,
+  "wti_vs_2yr": 9.18,
   "cpi_yoy": 3.72,
-  "cpi_chg_3m": 0.37,
-  "spx_3m": -5.46,
-  "spx_1m": -1.08,
-  "dd": -6.59,
-  "trail_dd": -6.59,
-  "spx_off_low": 5.6,
+  "cpi_chg_3m": 0.0,
+  "spx_3m": -5.67,
+  "spx_1m": -4.48,
+  "dd": -7.54,
+  "trail_dd": -7.54,
+  "spx_off_low": 4.52,
   "fresh_high": false,
-  "us02_3m": 41.0,
-  "real_3m": 42.0,
-  "vix": 21.67,
-  "vix_3m_chg": 49.14,
-  "hy": 371.0
+  "us02_3m": 45.0,
+  "real_3m": 44.0,
+  "vix": 23.26,
+  "vix_3m_chg": 46.84,
+  "hy": 352.0
  },
  "explain": {
-  "regime": "ENERGY_GRIND",
-  "held_weeks": 9,
-  "since": "2026-10-05",
+  "regime": "POLICY_TIGHTENING",
+  "held_weeks": 1,
+  "since": "2026-12-07",
   "drivers": [
    {
-    "key": "cpi_chg_3m",
-    "label": "CPI 3m change",
-    "value": 0.37,
+    "key": "cpi_yoy",
+    "label": "CPI y/y",
+    "value": 3.72,
     "op": ">",
-    "threshold": 0.3,
-    "clear_by": 0.07,
+    "threshold": 2.5,
+    "clear_by": 1.22,
     "ok": true
    },
    {
-    "key": "wti_vs_2yr",
-    "label": "WTI vs 2yr",
-    "value": 11.42,
+    "key": "dd",
+    "label": "Drawdown",
+    "value": -7.54,
     "op": ">",
-    "threshold": 0,
-    "clear_by": 11.42,
+    "threshold": -12,
+    "clear_by": 4.46,
     "ok": true
    },
    {
-    "key": "wti_12m",
-    "label": "WTI 12m",
-    "value": 38.4,
+    "key": "us02_3m",
+    "label": "2Y yield 3m change (bp)",
+    "value": 45.0,
+    "op": ">",
+    "threshold": 40,
+    "clear_by": 5.0,
+    "ok": true
+   },
+   {
+    "key": "real_3m",
+    "label": "Real 10Y 3m change (bp)",
+    "value": 44.0,
     "op": ">",
     "threshold": 25,
-    "clear_by": 13.4,
+    "clear_by": 19.0,
     "ok": true
    }
   ],
   "watch": [
    {
-    "if": "CPI 3m change falls below 0.3",
-    "now": 0.37,
-    "threshold": 0.3,
-    "distance": 0.07,
-    "then": "ENERGY_GRIND no longer qualifies"
+    "if": "CPI y/y falls below 2.5",
+    "now": 3.72,
+    "threshold": 2.5,
+    "distance": 1.22,
+    "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
-    "if": "WTI vs 2yr falls below 0",
-    "now": 11.42,
-    "threshold": 0,
-    "distance": 11.42,
-    "then": "ENERGY_GRIND no longer qualifies"
+    "if": "Drawdown falls below -12",
+    "now": -7.54,
+    "threshold": -12,
+    "distance": 4.46,
+    "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
-    "if": "WTI 12m falls below 25",
-    "now": 38.4,
-    "threshold": 25,
-    "distance": 13.4,
-    "then": "ENERGY_GRIND no longer qualifies"
+    "if": "2Y yield 3m change (bp) falls below 40",
+    "now": 45.0,
+    "threshold": 40,
+    "distance": 5.0,
+    "then": "POLICY_TIGHTENING no longer qualifies"
    }
   ],
   "runner_up": {
-   "regime": "POLICY_TIGHTENING",
-   "score": 39.2,
-   "behind_by": 7.1
+   "regime": "ENERGY_GRIND",
+   "score": null,
+   "gates_missing": 1,
+   "needs": [
+    {
+     "label": "CPI 3m change",
+     "need": "> 0.3",
+     "now": 0.0
+    }
+   ]
   }
  }
 }
