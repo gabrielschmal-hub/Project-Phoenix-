@@ -11441,7 +11441,7 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
         return '<div class="r'+(on?' on':'')+'" data-fo="'+r.id+'"><span class="tk">'+r.ticker+'</span><span class="tr">'+optEsc(lab)+(function(){ var mp=(+r.credit||0)*100-(+r.fees_1||0); if(!l||!(mp>0)||l.pnl_1<0.5*mp) return '';
             return ' <i class="xt" style="color:var(--green);border-color:var(--green)">'+Math.round(l.pnl_1/mp*100)+'% of max profit'+(l.pnl_1>=0.7*mp?' \u00b7 take-profit level':'')+'</i>'; })()+'</span><span>'+optDate(r.opened)+'</span>'+
           '<span>'+(l?l.dte:'\u2014')+'</span><span class="ev'+(l&&l.pnl_1>0?'':' neg')+'">'+(l?optM(l.pnl_1):'\u2014')+'</span><span>'+(l&&r.max_loss_1?optPct(l.pnl_1/r.max_loss_1,1):'\u2014')+'</span>'+
-          '<span>'+(r.role==="proposed"?'\u2605 proposed':(r.role==="winner"?'old rules':(r.role==="rules_b"?'rules B':(r.role==="coach"?'coach':(r.role==="mine"?'mine':(r.role==="grenade"?'grenade':(r.role==="coach_board"?'coach board':'calib.')))))))+(r.status!=="open"?' \u00b7 '+r.status:'')+'</span></div>'+
+          '<span>'+(r.role==="proposed"?'\u2605 proposed':(r.role==="winner"?'old rules':(r.role==="rules_b"?'rules B':(r.role==="coach"?'coach':(r.role==="mine"?'mine':(r.role==="grenade"?'grenade':(r.role==="coach_board"?'coach board':(r.role==="condor_v1"?'\u25c6 condor v1':'calib.'))))))))+(r.status!=="open"?' \u00b7 '+r.status:'')+'</span></div>'+
           (on?'<div class="opt-why" id="optTrDet"><i>Loading the day-by-day\u2026</i></div>':''); }).join("")+
       '</div>'+(rows.length>10?'<a href="#" class="opt-go" id="optTrMore">'+(OPT_TR_ALL?'Show the first 10':'Show all '+rows.length)+'</a>':'');
     optBindSort(el,"tr",optTradesList);
@@ -11517,10 +11517,10 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
       var dims=Object.keys(R.edge||{}); if(dims.indexOf(OPT_EDGE_DIM)<0) OPT_EDGE_DIM=dims[0];
       var E=(R.edge||{})[OPT_EDGE_DIM]||{};
       var cm=document.getElementById("optCmp"), CP=R.compare||{};
-      if(cm&&Object.keys(CP).length){ var lab={proposed:"Rules A \u00b7 proposed",calibration:"Rules A \u00b7 calibration",rules_b:"Rules B \u00b7 test",coach:"Coach",mine:"Mine (paper)",grenade:"Earnings grenade",coach_board:"Coach board"};
+      if(cm&&Object.keys(CP).length){ var lab={proposed:"Rules A \u00b7 proposed",calibration:"Rules A \u00b7 calibration",rules_b:"Rules B \u00b7 test",coach:"Coach",mine:"Mine (paper)",grenade:"Earnings grenade",coach_board:"Coach board",condor_v1:"Condor v1"};
         cm.innerHTML='<div class="opt-sub3">Side by side <span>\u00b7 November: live rules (A) against the test rules (B) and the coach \u00b7 closed = at each trade\u2019s planned exit</span></div>'+
           '<div class="opt-tbl cmp"><div class="hd"><span>Book</span><span>Trades</span><span>Open P&amp;L</span><span>Avg / trade after costs</span><span>Avg / trade at mid</span><span>Unique bets: n \u00b7 after costs \u00b7 at mid</span><span>Closed \u00b7 win</span><span>Return on risk</span></div>'+
-          ["proposed","rules_b","coach","coach_board","grenade","mine","calibration"].filter(function(k){ return CP[k]; }).map(function(k){ var g=CP[k];
+          ["condor_v1","proposed","rules_b","coach","coach_board","grenade","mine","calibration"].filter(function(k){ return CP[k]; }).map(function(k){ var g=CP[k];
             var a3=g.all3||{}, u3=g.unique3||{}, pc=function(v){ return v==null?'\u2014':'<span class="'+(v>=0?'ev':'ev neg')+'">'+optPct(v,1)+'</span>'; };
             return '<div class="r"><span class="tk">'+lab[k]+'</span><span>'+g.trades+'</span><span class="'+(g.mtm>=0?'ev':'ev neg')+'">'+optM(g.mtm)+(g.mtm_pct!=null?' <i>'+optPct(g.mtm_pct,1)+'</i>':'')+'</span>'+
               '<span>'+pc(a3.avg_net)+'</span><span>'+pc(a3.avg_mid)+'</span><span>'+(u3.n?u3.n+' \u00b7 '+pc(u3.avg_net)+' \u00b7 '+pc(u3.avg_mid):'\u2014')+'</span>'+
@@ -11691,7 +11691,7 @@ html.light #page-research .rs-btn:not(.ghost){color:#FFFDF9}
       function pred(r,x){ var E=(r.model||{}).ev||{}; var meas=(r.model||{}).rank_measure==="historical"?"historical":"market"; return (((E[meas]||{})[x])||{}).ev_1; }
       function agg(list){ var a={}; list.forEach(function(r){ ex.forEach(function(x){ var v=(r.result||{})[x]; if(v==null||!optValid(r,x)) return;
         var g=a[x]=a[x]||{n:0,sum:0,win:0,pred:0,np:0,risk:0}; g.n++; g.sum+=+v; g.win+=(v>0?1:0); var p=pred(r,x); if(p!=null){ g.pred+=p; g.np++; } g.risk+=(+r.max_loss_1||0); }); }); return a; }
-      var roles=[["proposed","Proposed \u2014 the trades Phoenix put on the list"],["calibration","Calibration \u2014 every other name\u2019s best trade"],
+      var roles=[["condor_v1","Condor v1 \u2014 the Juri-style condors from 7 Dec 2026: ETFs and MME stocks after a shock, short strike at the money, out at +25% of the credit, \u221250% of the max loss or 18 days to expiry"],["proposed","Proposed \u2014 the trades Phoenix put on the list"],["calibration","Calibration \u2014 every other name\u2019s best trade"],
                  ["rules_b","Rules B (November test) \u2014 leaning condors and a softer flip gate, its proposed list"],["coach","Coach \u2014 the trades from his emails, his strikes, credit and exit day"],
                  ["mine","Mine \u2014 your own trades (paper), your fill and your exit day"],
                  ["grenade","Earnings grenade \u2014 short-dated trades held through an earnings report, to collect the volatility crush"],

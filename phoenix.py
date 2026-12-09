@@ -10764,7 +10764,7 @@ def parse_gex_briefing(path):
 # before mme_chains sends ~150 more; on 14 Nov CBOE answered 35 of them with HTTP 429 and forward-test trades went
 # unmarked. Every request now waits for the previous one (CBOE_MIN_GAP seconds, all steps together), and a 429, a
 # 5xx or a network error is retried after a growing pause (Retry-After when CBOE sends one).
-_CBOE_STATE = {"last": 0.0, "session": None, "n": 0, "n429": 0}
+_CBOE_STATE = {"last": 0.0, "session": None, "n": 0, "n429": 0, "stale_fixed": 0, "stale_failed": 0, "stale_names": []}
 # Since 20 Nov 2026 CBOE answers 403 to a bare "Mozilla/5.0" (tested 21 Nov from Supabase: a full browser
 # User-Agent alone is still 403; with Accept + Referer + Origin from www.cboe.com it is 200). Send what its own
 # website sends.
@@ -10777,28 +10777,73 @@ _CBOE_HEADERS = {
 }
 
 
-def _cboe_get(symbol):
+def _cboe_date(j):
+    """The trading date a CBOE file is quoted at (YYYY-MM-DD), from its own timestamps; None if it carries none."""
+    out = []
+    try:
+        data = (j or {}).get("data") or {}
+        for v in ((j or {}).get("timestamp"), data.get("last_trade_time"), data.get("timestamp")):
+            if v and len(str(v)) >= 10 and str(v)[4] == "-":
+                out.append(str(v)[:10])
+    except Exception:
+        pass
+    return max(out) if out else None
+
+
+def _cboe_ref_date():
+    """The date a fresh file must be quoted at: the last closed session (a file quoted intraday today is newer)."""
+    try:
+        return last_closed_session().isoformat()
+    except Exception:
+        return None
+
+
+def _cboe_get(symbol, bust=False):
+    """One CBOE delayed-quote file. STALE FILES (fix of 24 Nov 2026, rebuilt 6 Dec): the CDN sometimes serves a cached
+    file from an earlier session (about 50 names on 24 Nov), which marked trades as if nothing had moved. A file quoted
+    before the last closed session is fetched once more past the cache (a query string and no-cache headers); if it is
+    still old the name counts as failed for this run, so no trade is marked or opened at old prices."""
     import os, time, requests
     gap = float(os.environ.get("CBOE_MIN_GAP", "1.0"))
     if _CBOE_STATE["session"] is None:
         _CBOE_STATE["session"] = requests.Session()
     url = f"https://cdn.cboe.com/api/global/delayed_quotes/options/{symbol}.json"
+    hdrs = _CBOE_HEADERS
+    if bust:
+        url += f"?_={int(time.time() * 1000)}"
+        hdrs = dict(_CBOE_HEADERS, **{"Cache-Control": "no-cache", "Pragma": "no-cache"})
     code, note = 0, ""
     for wait in (20, 60, 120, None):
         dt = time.time() - _CBOE_STATE["last"]
         if dt < gap:
             time.sleep(gap - dt)
         try:
-            r = _CBOE_STATE["session"].get(url, headers=_CBOE_HEADERS, timeout=60)
+            r = _CBOE_STATE["session"].get(url, headers=hdrs, timeout=60)
             code = r.status_code
         except Exception as e:
             r, code, note = None, 0, f"{type(e).__name__}"
         _CBOE_STATE["last"] = time.time(); _CBOE_STATE["n"] += 1
         if code == 200:
             try:
-                return r.json(), "ok"
+                j = r.json()
             except Exception:
+                j = None
                 code, note = 0, "bad JSON"
+            if j is not None:
+                fd, ref = _cboe_date(j), _cboe_ref_date()
+                _CBOE_STATE["dates"] = _CBOE_STATE.get("dates") or {}
+                _CBOE_STATE["dates"][fd or "no date"] = _CBOE_STATE["dates"].get(fd or "no date", 0) + 1
+                if fd and ref and fd < ref:
+                    if not bust:
+                        j2, note2 = _cboe_get(symbol, bust=True)
+                        if j2 is not None:
+                            _CBOE_STATE["stale_fixed"] += 1
+                            return j2, "ok (stale file re-fetched)"
+                        _CBOE_STATE["stale_failed"] += 1
+                        _CBOE_STATE["stale_names"].append(str(symbol).lstrip("_"))
+                        return None, note2
+                    return None, f"stale file (quoted {fd}, needs {ref})"
+                return j, "ok"
         if code == 429:
             _CBOE_STATE["n429"] += 1
         if wait is None or not (code in (0, 429) or code >= 500):
@@ -11624,10 +11669,14 @@ def run_mme_chains(max_dte=180, band=0.35):
     print(f"[chains] {n_ok}/{len(names)} names, {n_rows} contracts, {len(fails)} failed in {int(time.time()-t0)}s"
           + (f" — {'; '.join(fails[:4])}" if fails else ""))
     miss_fwd = sorted({t for t in fwd if t not in out_all})
-    print(f"[chains] CBOE requests this run {_CBOE_STATE['n']}, HTTP 429 answers {_CBOE_STATE['n429']}"
+    print(f"[chains] CBOE requests this run {_CBOE_STATE['n']}, HTTP 429 answers {_CBOE_STATE['n429']}, "
+          f"stale files re-fetched {_CBOE_STATE['stale_fixed']}, still stale {_CBOE_STATE['stale_failed']}"
+          + (f" ({','.join(_CBOE_STATE['stale_names'][:10])})" if _CBOE_STATE['stale_names'] else "")
+          + f" · file dates {_CBOE_STATE.get('dates')}"
           + (f" · forward-test names still missing: {','.join(miss_fwd)}" if miss_fwd else " · every forward-test name fetched"))
     sb_heartbeat("mme_chains", n_ok >= max(5, len(names) // 2) and not miss_fwd,
                  f"{n_ok}/{len(names)} names · {n_rows} contracts · failed {len(fails)} · 429s {_CBOE_STATE['n429']}"
+                 f" · stale re-fetched {_CBOE_STATE['stale_fixed']} · still stale {_CBOE_STATE['stale_failed']}"
                  + (f" · TEST NAMES MISSING {','.join(miss_fwd)}" if miss_fwd else ""))
     return out
 
@@ -11701,7 +11750,8 @@ IC = {"dte_min": 25, "dte_max": 95, "exit_dte": 18, "sleeve": 2000, "risk_per_tr
 # one ticker per line, "ETF" after a ticker marks it as a fund (no earnings), "#" starts a comment.
 IC_UNIVERSE_DEFAULT = {
     "etf": ["SPY", "QQQ", "IWM", "DIA", "GLD", "SLV", "TLT", "IEF", "LQD", "HYG", "EEM", "EFA", "FXI", "XLF", "XLE",
-            "XLK", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "SMH", "SOXX", "XBI", "KRE", "GDX", "USO", "ARKK"],
+            "XLK", "XLV", "XLI", "XLY", "XLP", "XLU", "XLB", "SMH", "SOXX", "XBI", "KRE", "GDX", "USO", "ARKK",
+            "EWZ", "EWY", "KWEB", "IYR"],   # + Condor v1 universe (6 Dec 2026)
     "stock": ["JPM", "BAC", "WFC", "C", "GS", "MS", "V", "MA", "AXP", "PYPL", "COIN",
               "XOM", "CVX", "OXY", "UNH", "LLY", "JNJ", "PFE", "MRK", "ABBV",
               "KO", "PEP", "WMT", "COST", "TGT", "HD", "LOW", "MCD", "SBUX", "NKE", "DIS", "NFLX",
@@ -14376,7 +14426,11 @@ def run_auto_brief():
 
 
 IC_STOPS = {"sl50": ("half the max loss", lambda r: -0.5 * float(r["max_loss_1"])),
-            "slcr": ("a loss equal to the credit", lambda r: -100.0 * float(r["credit"]))}
+            "slcr": ("a loss equal to the credit", lambda r: -100.0 * float(r["credit"])),
+            # 6 Dec 2026 (Gabriel): tighter and wider stops tracked beside them, for the Condor v1 stop decision
+            "sl30": ("30% of the max loss", lambda r: -0.30 * float(r["max_loss_1"])),
+            "sl40": ("40% of the max loss", lambda r: -0.40 * float(r["max_loss_1"])),
+            "sl67": ("two thirds of the max loss", lambda r: -(2.0 / 3.0) * float(r["max_loss_1"]))}
 # take-profit variants (3 Nov 2026): close at the first mark at or above the level
 # 5 Nov 2026: +70% added (Gabriel): the closer a credit trade is to max profit, the less is left to earn against the
 # full max loss still at risk, so many traders close early; the study says which level pays on our trades
@@ -14462,6 +14516,396 @@ def _ic_stop_results(row, marks, res):
 
 
 IC_FORWARD_LAST_OPEN = "2026-11-30"   # last morning run that opens options forward-test trades (Gabriel, 18 Nov 2026)
+
+
+# ============================================================
+# CONDOR STRATEGY v1 (6 Dec 2026, Gabriel): a separate forward-test arm built from the MacroDozer / Juri
+# Tuesday Target method ("Phoenix Condor Strategy v1 — for approval"). Few, filtered iron condors: sell
+# inflated implied vol after a shock, mostly ETFs, one short strike at the money on the side we lean towards,
+# equal wings, credit about half the wing, close well before expiry. Runs beside the old arms (which stopped
+# opening on 30 Nov) and is judged on its own after 20 closed trades.
+# Open decisions in the doc taken at the recommended defaults until Gabriel ticks them: ETFs plus a fixed megacap
+# list, short strike at the money, take profit at 25% of the credit, no delta hedge, start now.
+# ============================================================
+CONDOR_V1 = {
+    "etf": ["SPY", "QQQ", "IWM", "DIA", "EFA", "EWZ", "EWY", "FXI", "KWEB", "GLD", "SLV", "GDX", "USO", "XLE", "XLF",
+            "XLU", "XLK", "SMH", "XBI", "IYR", "TLT", "IEF", "IBIT"],
+    # single stocks: the original MME tickers only (Gabriel, 6 Dec 2026) — Elliott's GEX seed, ETFs left out
+    "stock": ["AAPL", "ALAB", "AMD", "AMZN", "ARM", "AVGO", "CRWD", "GOOG", "HOOD", "IBM", "INTC", "LRCX", "META",
+              "DELL", "MRVL", "MSFT", "MU", "NVDA", "ORCL", "PLTR", "QCOM", "SNDK", "SNOW", "SOFI", "TSLA", "SPCX"],
+    # one open condor per sector or theme
+    "sector": {"SPY": "us_index", "QQQ": "us_index", "IWM": "us_index", "DIA": "us_index", "EFA": "intl_dev",
+               "EWZ": "brazil", "EWY": "korea", "FXI": "china", "KWEB": "china", "GLD": "gold", "GDX": "gold",
+               "SLV": "silver", "USO": "energy", "XLE": "energy", "XLF": "financials", "HOOD": "fintech", "SOFI": "fintech",
+               "XLU": "utilities", "XLK": "tech", "SMH": "semis", "AAPL": "hardware", "DELL": "hardware",
+               "MSFT": "software", "IBM": "software", "ORCL": "software", "CRWD": "software", "PLTR": "software", "SNOW": "software",
+               "GOOG": "internet", "META": "internet", "AMZN": "internet", "TSLA": "autos", "SPCX": "space",
+               "ALAB": "semis", "AMD": "semis", "ARM": "semis", "AVGO": "semis", "INTC": "semis", "LRCX": "semis",
+               "MRVL": "semis", "MU": "semis", "NVDA": "semis", "QCOM": "semis", "SNDK": "semis", "XBI": "biotech", "IYR": "real_estate",
+               "TLT": "rates", "IEF": "rates", "IBIT": "crypto"},
+    "decide_weekday": 2,          # the Wednesday morning run = Tuesday's close (Juri's Tuesday Target rhythm)
+    "start": "2026-12-10",        # first run on the first daily run after upload (moved from 7 Dec: the 6 Dec build was not uploaded until 9 Dec), then Wednesdays
+    "iv_max": 0.50, "dte": (35, 60), "exit_dte": 18, "tp_frac": 0.25,
+    # STOP at half the max loss (Gabriel, 6 Dec 2026; the doc had two thirds). 30%, 40% and 67% are kept as what-if
+    # variants on every row (IC_STOPS sl30 / sl40 / sl67) so the test can say afterwards which level paid
+    "stop_frac": 0.50,
+    "credit_wing": (0.45, 0.60), "atm_em": 0.15, "far_em": (0.4, 0.8), "walls_em": 1.0,
+    "wing_pct": {"etf": (0.05, 0.08), "stock": (0.08, 0.12)},
+    "max_leg_spread": 0.10, "min_oi": 500,
+    # the shock: IV up >= 30% from its 20-day low, or a week's move >= 1.5 expected moves, inside the last 15 sessions
+    "shock_lookback": 15, "shock_iv_rise": 0.30, "shock_em_week": 1.5,
+    # calming: >= 30% of the shock move retraced, a 40/50 EMA cross in the last 60 sessions, IV rank still >= 50
+    "retrace": 0.30, "ema_cross_lookback": 60, "ivr_min": 50, "ivr_min_days": 20,
+    "cover_min": 1.1, "pop_min": 0.45,
+    "per_week": 2, "per_expiry": 4, "max_open": 6, "max_same_lean": 4, "per_sector": 1,
+    "bull_stock_iv_max": 0.40,
+    "size_note": "1.5% of the account at max loss (tracked per contract)",
+}
+
+
+def _cv1_ema(xs, n):
+    k = 2.0 / (n + 1); out = []
+    e = None
+    for x in xs:
+        e = x if e is None else x * k + e * (1 - k)
+        out.append(e)
+    return out
+
+
+def _cv1_gates_name(tk, C, ivs, iv30, today):
+    """The shock and calming gates for one name. C: daily closes (oldest first), ivs: [(date, iv30)] oldest first.
+    Returns (ok, detail, reason)."""
+    import math
+    P = CONDOR_V1
+    det = {}
+    if len(C) < 60:
+        return False, det, "under 60 sessions of price history"
+    lb = P["shock_lookback"]
+    # price shock: any 5-session move >= 1.5 x the 5-day expected move at today's implied vol
+    em5 = iv30 * math.sqrt(5 / 365.0)
+    wk = [abs(C[j] / C[j - 5] - 1) for j in range(len(C) - lb, len(C)) if j >= 5 and C[j - 5] > 0]
+    det["max_week_move_em"] = round(max(wk) / em5, 2) if wk and em5 else None
+    shock_px = bool(wk) and max(wk) >= P["shock_em_week"] * em5
+    # vol shock: IV >= 1.3 x its 20-day low on any of the last 15 recorded days
+    v = [x for _, x in ivs]
+    rise = None
+    for i in range(max(0, len(v) - lb), len(v)):
+        lo = min(v[max(0, i - 20):i]) if i > 0 else None
+        if lo:
+            r = v[i] / lo - 1
+            rise = r if rise is None else max(rise, r)
+    det["iv_rise"] = round(rise, 3) if rise is not None else None
+    shock_iv = rise is not None and rise >= P["shock_iv_rise"]
+    det["shock"] = ("price" if shock_px else "") + ("+iv" if shock_iv else "")
+    if not (shock_px or shock_iv):
+        return False, det, "no shock in the last 15 sessions"
+    # retracement of the shock move: the more recent of the 40-session high and low is the shock's extreme
+    W = C[-40:]
+    ih, il = max(range(len(W)), key=lambda i: W[i]), min(range(len(W)), key=lambda i: W[i])
+    if il > ih:                                            # down shock: from the high before the low
+        top = max(W[:il + 1]); move = top - W[il]; ret = (C[-1] - W[il]) / move if move else 0; det["shock_dir"] = "down"
+    else:                                                  # up shock
+        bot = min(W[:ih + 1]); move = W[ih] - bot; ret = (W[ih] - C[-1]) / move if move else 0; det["shock_dir"] = "up"
+    det["retrace"] = round(ret, 2)
+    if ret < P["retrace"]:
+        return False, det, f"shock not calming yet ({round(ret * 100)}% retraced)"
+    e40, e50 = _cv1_ema(C, 40), _cv1_ema(C, 50)
+    sgn = [1 if a > b else -1 for a, b in zip(e40, e50)]
+    look = sgn[-P["ema_cross_lookback"]:]
+    det["ema_cross"] = any(look[i] != look[i - 1] for i in range(1, len(look)))
+    if not det["ema_cross"]:
+        return False, det, "no 40/50 EMA cross in the last 60 sessions"
+    allv = v + [iv30]
+    det["ivr_days"] = len(allv)
+    if len(allv) < P["ivr_min_days"] or max(allv) <= min(allv):
+        return False, det, "IV history too short for a rank"
+    ivr = (iv30 - min(allv)) / (max(allv) - min(allv)) * 100
+    det["ivr"] = round(ivr)
+    if ivr < P["ivr_min"]:
+        return False, det, f"IV rank {round(ivr)} under {P['ivr_min']}"
+    return True, det, None
+
+
+def _cv1_build(tk, grp, c, today, lean, hv_f):
+    """The best Condor v1 ticket for one name, or (None, reason). Monthly expiry 35-60 days out, one short at the
+    money on the lean side (either side when neutral), the other 0.4-0.8 expected moves out, equal wings sized to
+    the price, credit 45-60% of the wing, walls covering >= 1 expected move, liquid shorts, positive market EV."""
+    import math
+    from datetime import datetime
+    P = CONDOR_V1
+    S = c.get("spot")
+    rows = c.get("rows") or []
+    exps = sorted({r[0] for r in rows})
+    best, why = None, "no monthly expiry 35-60 days out"
+    nodes = _ic_gh()
+    for e in exps:
+        try:
+            ed = datetime.strptime(e, "%Y-%m-%d").date()
+        except Exception:
+            continue
+        dte = (ed - today).days
+        if not (_ic_monthly(ed) and P["dte"][0] <= dte <= P["dte"][1]):
+            continue
+        Q = {}
+        OI = {}
+        for r in rows:
+            if r[0] == e and r[6] is not None and r[7] and float(r[7]) > 0:
+                Q[(r[1], float(r[2]))] = (float(r[6] or 0), float(r[7]), float(r[4] or 0))
+                OI[(r[1], float(r[2]))] = int(r[3] or 0)
+        ks = sorted({k for (_, k) in Q})
+        if not ks:
+            continue
+        katm = min(ks, key=lambda k: abs(k - S))
+        ivs_ = [Q[(cp, katm)][2] for cp in ("C", "P") if (cp, katm) in Q and Q[(cp, katm)][2]]
+        if not ivs_:
+            continue
+        iv_e = sum(ivs_) / len(ivs_)
+        if iv_e >= P["iv_max"]:
+            why = f"IV {round(iv_e * 100)}% at or above {round(P['iv_max'] * 100)}%"; continue
+        if not hv_f or iv_e / hv_f < P["cover_min"]:
+            why = f"options price {round(iv_e / hv_f, 2) if hv_f else '?'}x the forecast move (needs {P['cover_min']}x)"; continue
+        EM = S * iv_e * math.sqrt(dte / 365.0)
+        wlo, whi = P["wing_pct"]["etf" if grp == "etf" else "stock"]
+        widths = sorted({round(b - a, 4) for a in ks for b in ks if b > a and wlo * S <= b - a <= whi * S})
+        sides = ["bear", "bull"] if lean == "neutral" else [lean]
+        why = "no strikes fit the structure"
+        for side in sides:
+            if side == "bear":
+                atm_c = [k for k in ks if abs(k - S) <= P["atm_em"] * EM]
+                far_p = [k for k in ks if P["far_em"][0] * EM <= S - k <= P["far_em"][1] * EM]
+                pairs = [(kp, kc) for kc in atm_c for kp in far_p]
+            else:
+                atm_p = [k for k in ks if abs(k - S) <= P["atm_em"] * EM]
+                far_c = [k for k in ks if P["far_em"][0] * EM <= k - S <= P["far_em"][1] * EM]
+                pairs = [(kp, kc) for kp in atm_p for kc in far_c]
+            for kp, kc in pairs:
+                if kc <= kp:
+                    continue
+                for w in widths:
+                    lp, lc = round(kp - w, 4), round(kc + w, 4)
+                    legs_q = [("P", lp, 1), ("P", kp, -1), ("C", kc, -1), ("C", lc, 1)]
+                    if any((cp, K) not in Q for cp, K, _ in legs_q):
+                        continue
+                    ok = True
+                    for cp, K, sg in legs_q:
+                        b, a, _ = Q[(cp, K)]
+                        if sg < 0 and (b <= 0 or (a - b) / ((a + b) / 2) > P["max_leg_spread"] or OI.get((cp, K), 0) < P["min_oi"]):
+                            ok = False; break
+                    if not ok:
+                        continue
+                    cr_mid = sum(-sg * (Q[(cp, K)][0] + Q[(cp, K)][1]) / 2 for cp, K, sg in legs_q)
+                    cw = cr_mid / w
+                    if not (P["credit_wing"][0] <= cw <= P["credit_wing"][1]):
+                        continue
+                    if (kc + cr_mid) - (kp - cr_mid) < P["walls_em"] * EM:
+                        continue
+                    L5 = [(K, cp, sg, Q[(cp, K)][2] or iv_e, Q[(cp, K)][0], Q[(cp, K)][1]) for cp, K, sg in legs_q]
+                    h = max(dte - P["exit_dte"], 1) / 365.0
+                    mk = _ic_eval(S, L5, P["exit_dte"] / 365.0, h, iv_e, nodes, IC["slip"])
+                    hs = _ic_eval(S, L5, P["exit_dte"] / 365.0, h, hv_f, nodes, IC["slip"])
+                    legs = {"long_put": lp, "short_put": kp, "short_call": kc, "long_call": lc}
+                    fees = _ic_fees_real(legs)
+                    credit = round(mk["credit"], 2)
+                    ml = round((w - credit) * 100 + fees, 2)
+                    ev_m = mk["ev"] * 100 - fees
+                    cand = {"ticker": tk, "group": grp, "expiry": e, "dte": dte, "legs": legs, "width": w, "credit": credit,
+                            "credit_mid": round(cr_mid, 2), "credit_wing": round(cw, 3), "max_loss_1": ml, "fees_1": fees,
+                            "spot": S, "iv_exp": round(iv_e, 4), "hv_forecast": round(hv_f, 4), "cover": round(iv_e / hv_f, 2),
+                            "em": round(EM, 2), "lean": "neutral" if lean == "neutral" else side, "atm_side": "call" if side == "bear" else "put",
+                            "short_em": [round((kp - S) / EM, 2), round((kc - S) / EM, 2)],
+                            "be": [round(kp - credit, 2), round(kc + credit, 2)],
+                            "ev_mkt_1": round(ev_m, 2), "pop_mkt": round(mk["pop"], 3),
+                            "ev_hist_1": round(hs["ev"] * 100 - fees, 2), "pop_hist": round(hs["pop"], 3),
+                            "ev_pct": round(ev_m / ml, 4) if ml else None,
+                            "entry_quotes": {f"{cp}{K:g}": {"bid": Q[(cp, K)][0], "ask": Q[(cp, K)][1], "iv": Q[(cp, K)][2]} for cp, K, _ in legs_q}}
+                    if ev_m <= 0 or mk["pop"] < P["pop_min"]:
+                        why = f"no positive market EV (best seen {round(ev_m)}$, win {round(mk['pop'] * 100)}%)"
+                        if best is None or (best.get("_fail") and ev_m > best["ev_mkt_1"]):
+                            best = dict(cand, _fail=True)
+                        continue
+                    if best is None or best.get("_fail") or cand["ev_pct"] > best["ev_pct"]:
+                        best = cand
+    if best and not best.get("_fail"):
+        return best, None
+    return None, why
+
+
+def _cv1_push(title, msg, priority="default", tags="bird"):
+    """Condor v1 alerts go where the MME test's do: the Phoenix app's own web push (a push_outbox row, sent by the
+    push function to every device that turned notifications on). ntfy is only an extra, if MME_NTFY_TOPIC or
+    NTFY_TOPIC is set. (Fix 9 Dec 2026: the first build used _notify, which needs NTFY_TOPIC, unset in the daily run.)"""
+    import requests
+    ok = False
+    url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_SERVICE_KEY") or ""
+    if url and key:
+        try:
+            r = requests.post(url + "/rest/v1/push_outbox", timeout=15,
+                              headers={"apikey": key, "Authorization": "Bearer " + key, "Content-Type": "application/json",
+                                       "Prefer": "return=minimal"},
+                              json={"title": title, "body": msg[:1800], "url": "/?pane=options", "source": "condor_v1"})
+            ok = r.status_code < 300
+            if not ok:
+                print(f"[condor_v1] web push queue failed: {r.status_code} {r.text[:200]}")
+        except Exception as e:
+            print(f"[condor_v1] web push queue failed: {e}")
+    topic = os.environ.get("MME_NTFY_TOPIC") or os.environ.get("NTFY_TOPIC") or ""
+    if topic:
+        try:
+            requests.post("https://ntfy.sh/" + topic, data=msg.encode("utf-8"),
+                          headers={"Title": title, "Priority": priority, "Tags": tags}, timeout=15); ok = True
+        except Exception as e:
+            print(f"[condor_v1] ntfy failed: {e}")
+    return ok
+
+
+def _cv1_run(d, ch, ctx, notes):
+    """Open this week's Condor v1 trades (role condor_v1). Decides on the Wednesday morning run (Tuesday's close);
+    every name's outcome goes to the decision log (engine condor_v1) so the funnel shows which gate binds."""
+    import os, json
+    from datetime import datetime, timedelta
+    P = CONDOR_V1
+    today = datetime.strptime(d, "%Y-%m-%d").date()
+    if d < P["start"]:
+        return f"condor_v1: starts {P['start']}"
+    if today.weekday() != P["decide_weekday"] and d != P["start"]:
+        return "condor_v1: decides on Wednesday runs (Tuesday close)"
+    try:
+        scr = json.load(open(os.path.join(OUTPUTS_DIR, "ic_screen.json")))
+    except Exception:
+        scr = {}
+    volm = scr.get("vol") or {}
+    try:
+        bars = (json.load(open(os.path.join("_work", "ic_bars.json"))).get("names") or {})
+    except Exception:
+        bars = {}
+    ivh = {}
+    try:
+        for r in _sb_get("ic_vol_history", {"select": "d,ticker,iv30", "iv30": "not.is.null",
+                                            "d": f"gte.{today - timedelta(days=200)}"}, limit=60000) or []:
+            if str(r["d"])[:10] < d:
+                ivh.setdefault(r["ticker"], []).append((str(r["d"])[:10], float(r["iv30"])))
+    except Exception:
+        pass
+    names = ch.get("names") or {}
+    uni = [(t, "etf") for t in P["etf"]] + [(t, "stock") for t in P["stock"]]
+    dec, cands, funnel = [], [], {}
+    for tk, grp in uni:
+        c = names.get(tk)
+        def no(why, det=None):
+            funnel[why.split(" (")[0]] = funnel.get(why.split(" (")[0], 0) + 1
+            dec.append({"ticker": tk, "action": "skipped", "detail": dict(det or {}, reason=why), "context": ctx, "ref": None})
+        if not c or not c.get("spot"):
+            no("no chain today"); continue
+        vv = volm.get(tk) or {}
+        iv30 = vv.get("iv30") or _ic_iv30(c.get("rows"), c["spot"], today)
+        if not iv30:
+            no("no implied vol"); continue
+        if iv30 >= P["iv_max"]:
+            no(f"IV {round(iv30 * 100)}% at or above 50%"); continue
+        C = ((bars.get(tk) or {}).get("c")) or []
+        ok, det, why = _cv1_gates_name(tk, C, sorted(ivh.get(tk) or []), iv30, today)
+        if not ok:
+            no(why, det); continue
+        if grp == "stock":
+            ed = vv.get("earnings")
+            if not ed:
+                no("earnings date unknown", det); continue
+        lean = vv.get("bias") if vv.get("bias") in ("bullish", "bearish") else "neutral"
+        lean = {"bullish": "bull", "bearish": "bear"}.get(lean, "neutral")
+        if lean == "bull" and grp == "stock" and (iv30 >= P["bull_stock_iv_max"] or ctx.get("dial_state") != "risk-on"):
+            lean = "neutral"
+        hv_f = vv.get("hv_cons") or vv.get("hv30s")
+        t, why = _cv1_build(tk, grp, c, today, lean, hv_f)
+        if not t:
+            no(why, det); continue
+        if grp == "stock":
+            px = (datetime.strptime(t["expiry"], "%Y-%m-%d").date() - timedelta(days=P["exit_dte"])).isoformat()
+            if str(vv.get("earnings"))[:10] <= px:
+                no(f"earnings {vv.get('earnings')} before the planned exit", det); continue
+        t["gates"] = det; t["chart"] = {"bias": vv.get("bias"), "why": vv.get("chart_why"), "support": vv.get("support"), "resistance": vv.get("resistance")}
+        cands.append(t)
+    # pace and concentration limits against what is already open
+    held = _sb_get("ic_forward", {"role": "eq.condor_v1", "select": "ticker,expiry,opened,status,model"}, limit=500) or []
+    op = [r for r in held if r.get("status") == "open"]
+    wk0 = (today - timedelta(days=today.weekday())).isoformat()
+    n_week = sum(1 for r in held if str(r.get("opened"))[:10] >= wk0)
+    sec_open = {P["sector"].get(r["ticker"], r["ticker"]) for r in op}
+    by_exp = {}
+    for r in held:
+        by_exp[str(r["expiry"])[:10]] = by_exp.get(str(r["expiry"])[:10], 0) + 1
+    lean_n = {}
+    for r in op:
+        ln = (r.get("model") or {}).get("lean"); lean_n[ln] = lean_n.get(ln, 0) + 1
+    new = []
+    for t in sorted(cands, key=lambda x: -(x["ev_pct"] or 0)):
+        sec = P["sector"].get(t["ticker"], t["ticker"])
+        reason = None
+        if n_week + len(new) >= P["per_week"]: reason = "weekly cap (2) reached"
+        elif len(op) + len(new) >= P["max_open"]: reason = "6 condors already open"
+        elif sec in sec_open: reason = f"a {sec} condor is already open"
+        elif by_exp.get(t["expiry"], 0) >= P["per_expiry"]: reason = "4 condors already on this expiry"
+        elif t["lean"] != "neutral" and lean_n.get(t["lean"], 0) >= P["max_same_lean"]: reason = f"4 {t['lean']} condors already open"
+        detail = {k: t.get(k) for k in ("expiry", "dte", "legs", "credit", "credit_wing", "max_loss_1", "lean", "short_em", "be",
+                                          "iv_exp", "hv_forecast", "cover", "ev_mkt_1", "pop_mkt", "ev_hist_1", "pop_hist", "gates")}
+        if reason:
+            dec.append({"ticker": t["ticker"], "action": "passed, not taken", "detail": dict(detail, reason=reason), "context": ctx, "ref": f"{t['ticker']}|{t['expiry']}"})
+            continue
+        sec_open.add(sec); by_exp[t["expiry"]] = by_exp.get(t["expiry"], 0) + 1
+        if t["lean"] != "neutral":
+            lean_n[t["lean"]] = lean_n.get(t["lean"], 0) + 1
+        new.append(t)
+        dec.append({"ticker": t["ticker"], "action": "opened", "detail": detail, "context": ctx, "ref": f"{t['ticker']}|{t['expiry']}"})
+    rows = []
+    for t in new:
+        L = t["legs"]
+        lab = (f"IC {datetime.strptime(t['expiry'], '%Y-%m-%d').strftime('%b%d')} {L['short_put']:g}/{L['short_call']:g} "
+               f"±{t['width']:g} · {round(t['credit_wing'] * 100)}% ({t['lean']}, Condor v1)")
+        rows.append({"opened": d, "ticker": t["ticker"], "expiry": t["expiry"], "rank_on_day": 0, "role": "condor_v1",
+                     "structure": "IC", "grp": t["group"], "legs": L, "entry_quotes": t["entry_quotes"], "spot_entry": t["spot"],
+                     "credit": t["credit"], "max_loss_1": t["max_loss_1"], "fees_1": t["fees_1"],
+                     "iv_atm": round(t["iv_exp"] * 100, 1), "hv": round(t["hv_forecast"] * 100, 1),
+                     "model": {"ruleset": "condor_v1", "label": lab, "structure": "IC", "group": t["group"], "lean": t["lean"],
+                               "atm_side": t["atm_side"], "exits": [P["exit_dte"]], "best_exit_dte": P["exit_dte"], "dte_entry": t["dte"],
+                               "live_exits": True, "take_profit": round(P["tp_frac"] * t["credit"] * 100, 2),
+                               "stop_loss_frac": round(P["stop_frac"], 4), "size_note": P["size_note"],
+                               "width": t["width"], "credit_mid": t["credit_mid"], "credit_wing": t["credit_wing"],
+                               "em": t["em"], "short_em": t["short_em"], "be": t["be"], "cover": t["cover"],
+                               "ev": {"market": {str(P["exit_dte"]): {"ev_1": t["ev_mkt_1"], "pop": t["pop_mkt"]}},
+                                      "historical": {str(P["exit_dte"]): {"ev_1": t["ev_hist_1"], "pop": t["pop_hist"]}}},
+                               "gates": t["gates"], "chart": t["chart"], "context": ctx}})
+    if rows:
+        _sb_write("POST", "ic_forward", rows, extra_headers={"Prefer": "resolution=ignore-duplicates,return=minimal"})
+    # PUSH (6 Dec 2026, Gabriel): one ntfy alert per new trade with the ticket to place in the IBKR paper account;
+    # a quiet decision day says so in one line
+    try:
+        for t in new:
+            L = t["legs"]; e = datetime.strptime(t["expiry"], "%Y-%m-%d")
+            ex = (e - timedelta(days=P["exit_dte"])).strftime("%a %d %b")
+            cr = t["credit_mid"]
+            tp_close = round(cr - P["tp_frac"] * t["credit"], 2)
+            st_close = round(cr + P["stop_frac"] * (t["max_loss_1"] - t["fees_1"]) / 100.0, 2)
+            msg = (f"{t['ticker']} iron condor, {e.strftime('%d %b %Y')} expiry ({t['dte']} days), {t['lean']} lean\n"
+                   f"Buy {L['long_put']:g} put · Sell {L['short_put']:g} put · Sell {L['short_call']:g} call · Buy {L['long_call']:g} call\n"
+                   f"One combo order, SELL at mid {cr:.2f} credit (no lower than {max(cr - 0.03 * cr, 0.01):.2f}), DAY\n"
+                   f"Max gain ${cr * 100:,.0f} · max loss ${(t['width'] - cr) * 100:,.0f} · breakevens {t['be'][0]:g} / {t['be'][1]:g}\n"
+                   f"Take profit: buy back at {tp_close:.2f} (GTC) · stop: buy back at {st_close:.2f} · else close {ex}\n"
+                   f"Spot {t['spot']:g} · IV {round(t['iv_exp'] * 100)}% · win odds {round(t['pop_mkt'] * 100)}%")
+            _cv1_push(f"Condor v1 \u00b7 open {t['ticker']}", msg, priority="high", tags="bird")
+        if not new and today.weekday() == P["decide_weekday"] or (not new and d == P["start"]):
+            _cv1_push("Condor v1 \u00b7 no trade this week",
+                    f"{len(cands)} names passed the gates, none opened. Main blockers: " + (", ".join(f"{k} ({v})" for k, v in sorted(funnel.items(), key=lambda kv: -kv[1])[:3]) or "none"),
+                    priority="low", tags="bird")
+    except Exception as e:
+        print(f"[condor_v1] push failed: {e}")
+    try:
+        _log_decisions("condor_v1", d, dec)
+    except Exception:
+        pass
+    top = ", ".join(f"{k} {v}" for k, v in sorted(funnel.items(), key=lambda kv: -kv[1])[:4])
+    return f"condor_v1: {len(cands)} passed the gates, opened {len(rows)}" + (f" ({', '.join(r['ticker'] for r in rows)})" if rows else "") + (f" · blocked: {top}" if top else "")
+
+
 
 
 def run_ic_record():
@@ -14604,11 +15048,34 @@ def run_ic_record():
                 marks.append(dict({"date": d, "dte": dte, "spot": c.get("spot"), "pnl_1": pnl}, **extra))
                 res["last"] = {"date": d, "dte": dte, "spot": c.get("spot"), "pnl_1": pnl}   # the app lists from this
                 _vx = _ic_row_exits(row)
+                # LIVE EXITS (Condor v1, 6 Dec 2026): rows that carry live_exits close for real at the take profit
+                # (a quarter of the credit) or the stop (two thirds of the max loss), on the daily closing mark
+                _mdl = row.get("model") or {}
+                if _mdl.get("live_exits") and "exit" not in res:
+                    _tp = _mdl.get("take_profit"); _sf = _mdl.get("stop_loss_frac")
+                    _why = ("take profit" if _tp is not None and pnl >= float(_tp) else
+                            ("stop" if _sf and row.get("max_loss_1") and pnl <= -float(_sf) * float(row["max_loss_1"]) else None))
+                    if _why:
+                        res["exit"] = {"reason": _why, "date": d, "dte": dte, "spot": c.get("spot"), "pnl_1": pnl}
+                        for x in _vx:
+                            res.setdefault(str(x), pnl)
                 for x in _vx:
                     if str(x) not in res and dte <= x:
                         res[str(x)] = pnl                        # first mark at or inside each exit
                 if all(str(x) in res for x in _vx) or dte <= 0:
                     patch.update({"status": "closed", "closed": d}); closed += 1
+                    if row.get("role") == "condor_v1":
+                        try:
+                            _why = (res.get("exit") or {}).get("reason") or f"planned exit ({dte} days to expiry)"
+                            _close = round(float(row["credit"]) - (pnl + float(row.get("fees_1") or 0)) / 100.0, 2)
+                            _L = row["legs"]
+                            _cv1_push(f"Condor v1 \u00b7 close {row['ticker']} ({_why})",
+                                    f"{row['ticker']} {str(row['expiry'])[:10]} {_L['long_put']:g}/{_L['short_put']:g}P {_L['short_call']:g}/{_L['long_call']:g}C\n"
+                                    f"Buy the combo back at about {_close:.2f} (yesterday's close, mid + slippage), DAY order at mid\n"
+                                    f"P&L on Phoenix's mark ${pnl:+,.0f} on ${float(row['max_loss_1']):,.0f} at risk",
+                                    priority="high", tags="bird")
+                        except Exception as _e:
+                            print(f"[condor_v1] exit push failed: {_e}")
             res.update(_ic_stop_results(row, marks, res))
             patch.update({"marks": marks, "result": res})
             _sb_write("PATCH", "ic_forward", patch, params={"id": f"eq.{row['id']}"})
@@ -14648,6 +15115,11 @@ def run_ic_record():
         notes.append(f"decisions {_log_decisions('options', d, dec)}")
     except Exception as e:
         notes.append(f"decisions failed: {e}")
+    # CONDOR v1 (6 Dec 2026, Gabriel): its own arm, not bound by the old arms' last-open date
+    try:
+        notes.append(_cv1_run(d, ch, ctx, notes))
+    except Exception as e:
+        notes.append(f"condor_v1 failed: {e}")
     # 18 Nov 2026 (Gabriel): the forward test takes no new trades after the 30 Nov morning run. Open trades keep
     # being marked and close at their planned exit (DTE), and the decision log above keeps recording what the rules
     # would have done, so December can be reviewed and the rules adjusted before anything new is opened.
