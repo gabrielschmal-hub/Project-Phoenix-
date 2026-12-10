@@ -14559,6 +14559,26 @@ CONDOR_V1 = {
     "cover_min": 1.1, "pop_min": 0.45,
     "per_week": 2, "per_expiry": 4, "max_open": 6, "max_same_lean": 4, "per_sector": 1,
     "bull_stock_iv_max": 0.40,
+    # UNIVERSE (10 Dec 2026, Gabriel): every name Phoenix has a fresh option chain for, not only the lists above.
+    # The lists stay as the core; the rest of the day's chain set is added on top (etf/stock from the chain's group).
+    "universe_all": True,
+    # sectors for the names outside the core lists (one open condor per sector); anything unmapped is its own sector
+    "sector_extra": {"DIA": "us_index", "EEM": "em", "EFA": "intl_dev", "HYG": "credit", "LQD": "credit",
+                     "KRE": "financials", "XLV": "healthcare", "XLI": "industrials", "XLY": "consumer_disc",
+                     "XLP": "staples", "XLB": "materials", "SOXX": "semis", "IGV": "software", "ARKK": "growth",
+                     "JPM": "financials", "BAC": "financials", "WFC": "financials", "C": "financials", "GS": "financials",
+                     "MS": "financials", "V": "payments", "MA": "payments", "AXP": "payments", "PYPL": "payments",
+                     "COIN": "crypto", "XOM": "energy", "CVX": "energy", "OXY": "energy", "COP": "energy", "SLB": "energy",
+                     "VLO": "energy", "MPC": "energy", "FRO": "shipping", "UNH": "healthcare", "LLY": "pharma",
+                     "JNJ": "pharma", "PFE": "pharma", "MRK": "pharma", "ABBV": "pharma", "KO": "staples", "PEP": "staples",
+                     "PG": "staples", "PM": "staples", "WMT": "retail", "COST": "retail", "TGT": "retail", "HD": "retail",
+                     "LOW": "retail", "TJX": "retail", "MCD": "restaurants", "SBUX": "restaurants", "NKE": "consumer_disc",
+                     "DIS": "media", "NFLX": "media", "CRM": "software", "ADBE": "software", "NOW": "software",
+                     "CSCO": "hardware", "BA": "aerospace", "RTX": "aerospace", "CAT": "industrials", "DE": "industrials",
+                     "GE": "aerospace", "GEV": "power", "CEG": "power", "UBER": "internet", "ABNB": "internet",
+                     "SHOP": "internet", "TER": "semis", "TXN": "semis", "TMUS": "telecom", "VZ": "telecom",
+                     "NEE": "utilities", "SO": "utilities", "DUK": "utilities", "NEM": "gold", "FCX": "materials",
+                     "LIN": "materials", "SHW": "materials", "ECL": "materials"},
     "size_note": "1.5% of the account at max loss (tracked per contract)",
 }
 
@@ -14789,6 +14809,13 @@ def _cv1_run(d, ch, ctx, notes):
         pass
     names = ch.get("names") or {}
     uni = [(t, "etf") for t in P["etf"]] + [(t, "stock") for t in P["stock"]]
+    if P.get("universe_all"):                       # + every other name in today's chain set (10 Dec 2026)
+        core = {t for t, _ in uni}
+        grps = ch.get("groups") or {}
+        for t in sorted(names):
+            if t not in core and not t.startswith("_") and "." not in t:
+                uni.append((t, "etf" if grps.get(t) == "etf" else "stock"))
+    P = dict(P, sector=dict(P.get("sector_extra") or {}, **P["sector"]))
     dec, cands, funnel = [], [], {}
     for tk, grp in uni:
         c = names.get(tk)
