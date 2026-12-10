@@ -1,5 +1,5 @@
 {
- "asof": "2026-12-09 05:01 UTC",
+ "asof": "2026-12-10 05:01 UTC",
  "regime": "POLICY_TIGHTENING",
  "confidence": 41.7,
  "confidence_note": "regime score, not a calibrated probability (A4)",
@@ -8,21 +8,21 @@
  },
  "secondary_tag": "INFLATIONARY",
  "inputs": {
-  "wti_12m": 43.45,
-  "wti_3m": -17.64,
-  "wti_vs_2yr": 10.25,
+  "wti_12m": 42.91,
+  "wti_3m": -17.95,
+  "wti_vs_2yr": 9.84,
   "cpi_yoy": 3.72,
   "cpi_chg_3m": 0.0,
-  "spx_3m": -5.22,
-  "spx_1m": -4.03,
-  "dd": -7.1,
-  "trail_dd": -7.1,
-  "spx_off_low": 5.02,
+  "spx_3m": -5.21,
+  "spx_1m": -4.01,
+  "dd": -7.09,
+  "trail_dd": -7.09,
+  "spx_off_low": 5.03,
   "fresh_high": false,
   "us02_3m": 45.0,
   "real_3m": 44.0,
-  "vix": 21.83,
-  "vix_3m_chg": 37.82,
+  "vix": 20.73,
+  "vix_3m_chg": 30.87,
   "hy": 352.0
  },
  "explain": {
@@ -42,10 +42,10 @@
    {
     "key": "dd",
     "label": "Drawdown",
-    "value": -7.1,
+    "value": -7.09,
     "op": ">",
     "threshold": -12,
-    "clear_by": 4.9,
+    "clear_by": 4.91,
     "ok": true
    },
    {
@@ -77,9 +77,9 @@
    },
    {
     "if": "Drawdown falls below -12",
-    "now": -7.1,
+    "now": -7.09,
     "threshold": -12,
-    "distance": 4.9,
+    "distance": 4.91,
     "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
