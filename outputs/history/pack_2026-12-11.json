@@ -1,0 +1,625 @@
+{
+ "schema": "phoenix-fact-pack/1",
+ "date": "2026-12-11",
+ "asof": "2026-12-11 05:44 UTC",
+ "market": {
+  "regime": "POLICY_TIGHTENING",
+  "regime_held_weeks": 1,
+  "spx": {
+   "last": 7046.57,
+   "chg_1d_pct": -2.91,
+   "vs_50d_pct": -6.32,
+   "vs_200d_pct": -4.43
+  },
+  "vix": 26.23,
+  "dxy": null,
+  "us10y": null,
+  "gold": null,
+  "wti": null,
+  "gex": {
+   "net_B": -87.94,
+   "regime": "negative",
+   "flip": null,
+   "dist_to_flip_pct": 8.4,
+   "call_wall": null,
+   "put_wall": null,
+   "spot": 7046.57
+  }
+ },
+ "macro": {
+  "spx": {
+   "last": 7046.57,
+   "d1_pct": -2.91,
+   "w1_pct": -4.85,
+   "m1_pct": -6.31
+  },
+  "ndx": {
+   "last": 23334.34,
+   "d1_pct": -3.03,
+   "w1_pct": -5.81,
+   "m1_pct": -6.91
+  },
+  "dow": {
+   "last": 49148.59,
+   "d1_pct": -3.13,
+   "w1_pct": -3.93,
+   "m1_pct": -5.9
+  },
+  "rut": {
+   "last": 2653.03,
+   "d1_pct": -2.99,
+   "w1_pct": -4.52,
+   "m1_pct": -5.97
+  },
+  "gold": {
+   "last": 3745.8,
+   "d1_pct": -1.47,
+   "w1_pct": -0.67,
+   "m1_pct": -7.06
+  },
+  "wti": {
+   "last": 81.91,
+   "d1_pct": -0.12,
+   "w1_pct": -2.9,
+   "m1_pct": -4.8
+  },
+  "btc": {
+   "last": 50420.0,
+   "d1_pct": 6.6,
+   "w1_pct": -14.35,
+   "m1_pct": -32.97
+  },
+  "dxy": {
+   "last": 105.67,
+   "d1_pct": 0.97,
+   "w1_pct": 0.6,
+   "m1_pct": 3.36
+  },
+  "vix": {
+   "last": 26.23,
+   "d1_pct": 26.53,
+   "w1_pct": 42.09,
+   "m1_pct": 34.79
+  },
+  "usdjpy": {
+   "last": 161.09,
+   "d1_pct": 0.22,
+   "w1_pct": 0.32,
+   "m1_pct": 1.97
+  },
+  "tnx": {
+   "last": 4.93,
+   "d1_bp": -1,
+   "w1_bp": -15,
+   "m1_bp": -5
+  },
+  "us02": {
+   "last": 4.78,
+   "d1_bp": 0,
+   "w1_bp": -8,
+   "m1_bp": 5
+  },
+  "real10": {
+   "last": 2.81,
+   "d1_bp": 0,
+   "w1_bp": -14,
+   "m1_bp": 3
+  },
+  "hy": {
+   "last": 3.65,
+   "d1_bp": 0,
+   "w1_bp": 0,
+   "m1_bp": 0
+  },
+  "cpi_yoy": {
+   "last": 3.73,
+   "prev_print": 3.72
+  },
+  "curve_2s10s_bp": 15,
+  "curve_2s10s_chg_1m_bp": -10,
+  "absent": [],
+  "rows": 251
+ },
+ "regime_gates": {
+  "regime": "POLICY_TIGHTENING",
+  "held_weeks": 1,
+  "since": "2026-12-07",
+  "drivers": [
+   {
+    "key": "cpi_yoy",
+    "label": "CPI y/y",
+    "value": 3.73,
+    "op": ">",
+    "threshold": 2.5,
+    "clear_by": 1.23,
+    "ok": true
+   },
+   {
+    "key": "dd",
+    "label": "Drawdown",
+    "value": -9.79,
+    "op": ">",
+    "threshold": -12,
+    "clear_by": 2.21,
+    "ok": true
+   },
+   {
+    "key": "us02_3m",
+    "label": "2Y yield 3m change (bp)",
+    "value": 45.0,
+    "op": ">",
+    "threshold": 40,
+    "clear_by": 5.0,
+    "ok": true
+   },
+   {
+    "key": "real_3m",
+    "label": "Real 10Y 3m change (bp)",
+    "value": 44.0,
+    "op": ">",
+    "threshold": 25,
+    "clear_by": 19.0,
+    "ok": true
+   }
+  ],
+  "watch": [
+   {
+    "if": "CPI y/y falls below 2.5",
+    "now": 3.73,
+    "threshold": 2.5,
+    "distance": 1.23,
+    "then": "POLICY_TIGHTENING no longer qualifies"
+   },
+   {
+    "if": "Drawdown falls below -12",
+    "now": -9.79,
+    "threshold": -12,
+    "distance": 2.21,
+    "then": "POLICY_TIGHTENING no longer qualifies"
+   },
+   {
+    "if": "2Y yield 3m change (bp) falls below 40",
+    "now": 45.0,
+    "threshold": 40,
+    "distance": 5.0,
+    "then": "POLICY_TIGHTENING no longer qualifies"
+   }
+  ],
+  "runner_up": {
+   "regime": "ENERGY_GRIND",
+   "score": null,
+   "gates_missing": 1,
+   "needs": [
+    {
+     "label": "CPI 3m change",
+     "need": "> 0.3",
+     "now": 0.009999999999999787
+    }
+   ]
+  }
+ },
+ "screener": {
+  "n_candidates": 394,
+  "top": [
+   {
+    "ticker": "LIND",
+    "industry": "Hotels/Resorts/Cruise lines",
+    "trade_score": 75,
+    "atr14_pct": 3.23,
+    "mcap_B": 1.68,
+    "breakout": true,
+    "days_on_list": 121,
+    "profitability": "marginal",
+    "pos_vs_high": -0.1,
+    "surge": 195,
+    "dollar_vol_M": 101.2,
+    "stop_pct_2_5atr": 8.07
+   },
+   {
+    "ticker": "BIP",
+    "industry": "Alternative power generation",
+    "trade_score": 74,
+    "atr14_pct": 4.77,
+    "mcap_B": 16.75,
+    "breakout": true,
+    "days_on_list": 18,
+    "profitability": "marginal",
+    "pos_vs_high": 0.0,
+    "surge": 437,
+    "dollar_vol_M": 167.6,
+    "stop_pct_2_5atr": 11.92
+   },
+   {
+    "ticker": "HTHT",
+    "industry": "Hotels/Resorts/Cruise lines",
+    "trade_score": 70,
+    "atr14_pct": 2.05,
+    "mcap_B": 12.63,
+    "breakout": false,
+    "days_on_list": 25,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 68,
+    "dollar_vol_M": 120.4,
+    "stop_pct_2_5atr": 5.12
+   },
+   {
+    "ticker": "LYV",
+    "industry": "Movies/Entertainment",
+    "trade_score": 67,
+    "atr14_pct": 2.27,
+    "mcap_B": 39.69,
+    "breakout": false,
+    "days_on_list": 124,
+    "profitability": "marginal",
+    "pos_vs_high": 0.0,
+    "surge": 13,
+    "dollar_vol_M": 487.6,
+    "stop_pct_2_5atr": 5.67
+   },
+   {
+    "ticker": "DIS",
+    "industry": "Movies/Entertainment",
+    "trade_score": 66,
+    "atr14_pct": 2.06,
+    "mcap_B": 177.91,
+    "breakout": false,
+    "days_on_list": 39,
+    "profitability": "profitable",
+    "pos_vs_high": 0.0,
+    "surge": 66,
+    "dollar_vol_M": 1610.4,
+    "stop_pct_2_5atr": 5.15
+   },
+   {
+    "ticker": "ATAT",
+    "industry": "Hotels/Resorts/Cruise lines",
+    "trade_score": 65,
+    "atr14_pct": 2.53,
+    "mcap_B": 4.37,
+    "breakout": false,
+    "days_on_list": 17,
+    "profitability": "profitable",
+    "pos_vs_high": -4.9,
+    "surge": 47,
+    "dollar_vol_M": 47.1,
+    "stop_pct_2_5atr": 6.32
+   },
+   {
+    "ticker": "BIIB",
+    "industry": "Pharmaceuticals: major",
+    "trade_score": 65,
+    "atr14_pct": 4.06,
+    "mcap_B": 29.48,
+    "breakout": false,
+    "days_on_list": 124,
+    "profitability": "profitable",
+    "pos_vs_high": -0.0,
+    "surge": 27,
+    "dollar_vol_M": 396.4,
+    "stop_pct_2_5atr": 10.15
+   },
+   {
+    "ticker": "ADT",
+    "industry": "Miscellaneous commercial services",
+    "trade_score": 64,
+    "atr14_pct": 0.32,
+    "mcap_B": 4.84,
+    "breakout": false,
+    "days_on_list": 24,
+    "profitability": "profitable",
+    "pos_vs_high": -0.1,
+    "surge": 45,
+    "dollar_vol_M": 182.7,
+    "stop_pct_2_5atr": 0.8
+   }
+  ],
+  "leaning": [],
+  "counts": {}
+ },
+ "smart_money": {
+  "quarter": "2026-09-30",
+  "accumulating": [],
+  "distributing": [],
+  "notable": [
+   {
+    "ticker": "GE",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 14792625484,
+    "sector": null
+   },
+   {
+    "ticker": "V",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 10917930511,
+    "sector": null
+   },
+   {
+    "ticker": "MCO",
+    "manager": "TCI Fund (Hohn)",
+    "action": "TRIM",
+    "value_usd": 6484531807,
+    "sector": null
+   },
+   {
+    "ticker": "DAL",
+    "manager": "Berkshire Hathaway (Buffett)",
+    "action": "ADD",
+    "value_usd": 5378997000,
+    "sector": null
+   },
+   {
+    "ticker": "DVA",
+    "manager": "Berkshire Hathaway (Buffett)",
+    "action": "TRIM",
+    "value_usd": 5019719296,
+    "sector": null
+   },
+   {
+    "ticker": "IEP",
+    "manager": "Icahn Capital",
+    "action": "ADD",
+    "value_usd": 4447740626,
+    "sector": null
+   },
+   {
+    "ticker": "TSM",
+    "manager": "Coatue (Laffont)",
+    "action": "ADD",
+    "value_usd": 4305233363,
+    "sector": null
+   },
+   {
+    "ticker": "GOOGL",
+    "manager": "TCI Fund (Hohn)",
+    "action": "ADD",
+    "value_usd": 4242816725,
+    "sector": null
+   }
+  ],
+  "congress_recent": [
+   {
+    "ticker": "MSFT",
+    "member": "John J Mr McGuire",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "MSFT",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "META",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "META",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "AVGO",
+    "member": "John J Mr McGuire",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "NVDA",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "NVDA",
+    "member": "John J Mr McGuire",
+    "side": "sell",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "NVDA",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "AMZN",
+    "member": "John J Mr McGuire",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   },
+   {
+    "ticker": "AMZN",
+    "member": "Maria Elvira Salazar",
+    "side": "buy",
+    "amount": "$1,001 - $15,000",
+    "filed": "2026-12-08",
+    "sector": null
+   }
+  ],
+  "note": null,
+  "congress_status": {
+   "written": "2026-12-11",
+   "dropped_impossible_dates": 0,
+   "sources": {
+    "House Clerk PTR": {
+     "rows": 10182,
+     "last_30d": 29,
+     "newest_tx": "2026-11-30",
+     "newest_filed": "2026-12-08"
+    },
+    "OGE 278-T via Open Cabinet": {
+     "rows": 8376,
+     "last_30d": 0,
+     "newest_tx": "2026-09-24",
+     "newest_filed": "2026-11-01"
+    },
+    "Senate eFD": {
+     "rows": 1039,
+     "last_30d": 1,
+     "newest_tx": "2026-11-11",
+     "newest_filed": "2026-11-29"
+    }
+   },
+   "quiet": [
+    "OGE 278-T via Open Cabinet"
+   ]
+  }
+ },
+ "portfolio": {
+  "open": [
+   {
+    "ticker": "GOOG",
+    "entry": 325.86,
+    "stop": 305.67,
+    "last": null,
+    "R": null,
+    "managed": true,
+    "unsized": false,
+    "dist_stop_pct": null,
+    "sector": null,
+    "event_in_days": null
+   }
+  ],
+  "heat_R": 1.01,
+  "cap_R": 3.0,
+  "unsized": 0,
+  "note": null,
+  "over_cap": false
+ },
+ "news": {
+  "date": "2026-12-03",
+  "asof": "2026-12-11 05:01 UTC",
+  "headline": "AAPL hits its stop, INTC rises 4% \u2014 as an NSA encryption warning lifts cybersecurity and sinks bitcoin",
+  "standfirst": "The S&P rose 0.06% and the Nasdaq 0.34%, while the Dow fell 0.20% and ended a seven-day winning run. An NSA call to speed up quantum-resistant encryption sent Palo Alto up 14% and bitcoin down about 10%. Claims fell to 181,000. AAPL was stopped at 345.56 for \u22121R; INTC is +0.71R. Heat 0.99R, Q4 +37.97.",
+  "themes": [
+   {
+    "kicker": "What's next",
+    "right": "the jobs report on Friday",
+    "title": "Payrolls, then the Fed",
+    "items": [
+     {
+      "tone": "c-cb",
+      "tag": "JOBS",
+      "html": "<b>November jobs report</b> (about 90,000, 4.1% unemployment expected); Nvidia's delayed 10-Q due",
+      "when": "Fri \u00b7 2026-12-04",
+      "kind": "calendar"
+     },
+     {
+      "tone": "c-fomc",
+      "tag": "FOMC",
+      "html": "<b>December Fed meeting</b> \u2014 a hike about 92% priced",
+      "when": "Tue\u2013Wed \u00b7 2026-12-08",
+      "kind": "calendar"
+     },
+     {
+      "tone": "c-cb",
+      "tag": "CPI",
+      "html": "<b>November CPI</b>",
+      "when": "Thu \u00b7 2026-12-10",
+      "kind": "calendar"
+     }
+    ],
+    "note": "<b>Friday brings the November jobs report</b> and the deadline for Nvidia's delayed quarterly filing. The Fed meets on <b>8-9 December</b>, and CPI follows on the 10th."
+   }
+  ],
+  "ondeck": "<b>Friday brings the November jobs report</b> and the deadline for Nvidia's delayed quarterly filing. The Fed meets on <b>8-9 December</b>, and CPI follows on the 10th.",
+  "note": null
+ },
+ "provenance": {
+  "macro": {
+   "asof": "2026-12-11 05:01 UTC",
+   "age_min": null
+  },
+  "gex": {
+   "asof": "2026-12-11 05:01 UTC",
+   "age_min": null
+  },
+  "stocks": {
+   "asof": "2026-12-11 05:13 UTC",
+   "age_min": null
+  },
+  "institutional_holdings": {
+   "asof": "2026-12-11 05:19 UTC",
+   "quarter": "2026-09-30"
+  },
+  "congress_trades": {
+   "asof": "2026-12-11 05:17 UTC",
+   "status": {
+    "written": "2026-12-11",
+    "dropped_impossible_dates": 0,
+    "sources": {
+     "House Clerk PTR": {
+      "rows": 10182,
+      "last_30d": 29,
+      "newest_tx": "2026-11-30",
+      "newest_filed": "2026-12-08"
+     },
+     "OGE 278-T via Open Cabinet": {
+      "rows": 8376,
+      "last_30d": 0,
+      "newest_tx": "2026-09-24",
+      "newest_filed": "2026-11-01"
+     },
+     "Senate eFD": {
+      "rows": 1039,
+      "last_30d": 1,
+      "newest_tx": "2026-11-11",
+      "newest_filed": "2026-11-29"
+     }
+    },
+    "quiet": [
+     "OGE 278-T via Open Cabinet"
+    ]
+   }
+  },
+  "wire": {
+   "asof": "2026-12-11 05:01 UTC"
+  }
+ },
+ "missing": [],
+ "changed": {
+  "first_pack": false,
+  "prev_date": "2026-12-10",
+  "changes": [
+   {
+    "kind": "market",
+    "what": "vix",
+    "was": 20.73,
+    "now": 26.23,
+    "why": "volatility repriced"
+   },
+   {
+    "kind": "screener",
+    "what": "new in the top setups",
+    "was": null,
+    "now": "DIS, ATAT, BIIB, ADT",
+    "why": "names the engine ranked highest that were not there yesterday"
+   }
+  ]
+ }
+}

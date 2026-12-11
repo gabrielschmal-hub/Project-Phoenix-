@@ -1,28 +1,28 @@
 {
- "asof": "2026-12-10 05:01 UTC",
+ "asof": "2026-12-11 05:01 UTC",
  "regime": "POLICY_TIGHTENING",
- "confidence": 41.7,
+ "confidence": 41.8,
  "confidence_note": "regime score, not a calibrated probability (A4)",
  "scores": {
-  "POLICY_TIGHTENING": 41.7
+  "POLICY_TIGHTENING": 41.8
  },
  "secondary_tag": "INFLATIONARY",
  "inputs": {
-  "wti_12m": 42.91,
-  "wti_3m": -17.95,
-  "wti_vs_2yr": 9.84,
-  "cpi_yoy": 3.72,
-  "cpi_chg_3m": 0.0,
-  "spx_3m": -5.21,
-  "spx_1m": -4.01,
-  "dd": -7.09,
-  "trail_dd": -7.09,
-  "spx_off_low": 5.03,
+  "wti_12m": 38.98,
+  "wti_3m": -20.21,
+  "wti_vs_2yr": 6.85,
+  "cpi_yoy": 3.73,
+  "cpi_chg_3m": 0.01,
+  "spx_3m": -7.97,
+  "spx_1m": -6.81,
+  "dd": -9.79,
+  "trail_dd": -9.79,
+  "spx_off_low": 1.97,
   "fresh_high": false,
   "us02_3m": 45.0,
   "real_3m": 44.0,
-  "vix": 20.73,
-  "vix_3m_chg": 30.87,
+  "vix": 26.23,
+  "vix_3m_chg": 65.59,
   "hy": 352.0
  },
  "explain": {
@@ -33,19 +33,19 @@
    {
     "key": "cpi_yoy",
     "label": "CPI y/y",
-    "value": 3.72,
+    "value": 3.73,
     "op": ">",
     "threshold": 2.5,
-    "clear_by": 1.22,
+    "clear_by": 1.23,
     "ok": true
    },
    {
     "key": "dd",
     "label": "Drawdown",
-    "value": -7.09,
+    "value": -9.79,
     "op": ">",
     "threshold": -12,
-    "clear_by": 4.91,
+    "clear_by": 2.21,
     "ok": true
    },
    {
@@ -70,16 +70,16 @@
   "watch": [
    {
     "if": "CPI y/y falls below 2.5",
-    "now": 3.72,
+    "now": 3.73,
     "threshold": 2.5,
-    "distance": 1.22,
+    "distance": 1.23,
     "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
     "if": "Drawdown falls below -12",
-    "now": -7.09,
+    "now": -9.79,
     "threshold": -12,
-    "distance": 4.91,
+    "distance": 2.21,
     "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
@@ -98,7 +98,7 @@
     {
      "label": "CPI 3m change",
      "need": "> 0.3",
-     "now": 0.0
+     "now": 0.009999999999999787
     }
    ]
   }
