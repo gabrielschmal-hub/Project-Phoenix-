@@ -1,33 +1,33 @@
 {
- "asof": "2026-12-14 05:01 UTC",
+ "asof": "2026-12-15 05:01 UTC",
  "regime": "POLICY_TIGHTENING",
- "confidence": 41.8,
+ "confidence": 38.6,
  "confidence_note": "regime score, not a calibrated probability (A4)",
  "scores": {
-  "POLICY_TIGHTENING": 41.8
+  "POLICY_TIGHTENING": 38.6
  },
  "secondary_tag": "INFLATIONARY",
  "inputs": {
-  "wti_12m": 34.4,
-  "wti_3m": -22.84,
-  "wti_vs_2yr": 3.37,
+  "wti_12m": 36.82,
+  "wti_3m": -22.71,
+  "wti_vs_2yr": 3.69,
   "cpi_yoy": 3.73,
   "cpi_chg_3m": 0.01,
-  "spx_3m": -7.72,
-  "spx_1m": -6.55,
-  "dd": -9.54,
-  "trail_dd": -9.54,
-  "spx_off_low": 2.25,
+  "spx_3m": -8.7,
+  "spx_1m": 1.07,
+  "dd": -10.59,
+  "trail_dd": -10.59,
+  "spx_off_low": 0.0,
   "fresh_high": false,
-  "us02_3m": 45.0,
-  "real_3m": 44.0,
-  "vix": 23.25,
-  "vix_3m_chg": 46.78,
-  "hy": 352.0
+  "us02_3m": 28.0,
+  "real_3m": 32.0,
+  "vix": 24.61,
+  "vix_3m_chg": 66.17,
+  "hy": 369.0
  },
  "explain": {
   "regime": "POLICY_TIGHTENING",
-  "held_weeks": 1,
+  "held_weeks": 2,
   "since": "2026-12-07",
   "drivers": [
    {
@@ -42,29 +42,29 @@
    {
     "key": "dd",
     "label": "Drawdown",
-    "value": -9.54,
+    "value": -10.59,
     "op": ">",
     "threshold": -12,
-    "clear_by": 2.46,
-    "ok": true
-   },
-   {
-    "key": "us02_3m",
-    "label": "2Y yield 3m change (bp)",
-    "value": 45.0,
-    "op": ">",
-    "threshold": 40,
-    "clear_by": 5.0,
+    "clear_by": 1.41,
     "ok": true
    },
    {
     "key": "real_3m",
     "label": "Real 10Y 3m change (bp)",
-    "value": 44.0,
+    "value": 32.0,
     "op": ">",
     "threshold": 25,
-    "clear_by": 19.0,
+    "clear_by": 7.0,
     "ok": true
+   },
+   {
+    "key": "us02_3m",
+    "label": "2Y yield 3m change (bp)",
+    "value": 28.0,
+    "op": ">",
+    "threshold": 40,
+    "clear_by": -12.0,
+    "ok": false
    }
   ],
   "watch": [
@@ -77,16 +77,16 @@
    },
    {
     "if": "Drawdown falls below -12",
-    "now": -9.54,
+    "now": -10.59,
     "threshold": -12,
-    "distance": 2.46,
+    "distance": 1.41,
     "then": "POLICY_TIGHTENING no longer qualifies"
    },
    {
-    "if": "2Y yield 3m change (bp) falls below 40",
-    "now": 45.0,
-    "threshold": 40,
-    "distance": 5.0,
+    "if": "Real 10Y 3m change (bp) falls below 25",
+    "now": 32.0,
+    "threshold": 25,
+    "distance": 7.0,
     "then": "POLICY_TIGHTENING no longer qualifies"
    }
   ],
